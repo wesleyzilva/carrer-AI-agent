@@ -1,4 +1,5 @@
 export type RoleCluster =
+  | "ai"
   | "technology"
   | "program"
   | "agile"
@@ -18,11 +19,34 @@ export interface RoleClusterConfig {
 
 export const ROLE_CLUSTERS: RoleClusterConfig[] = [
   {
+    id: "ai",
+    label: "Applied AI",
+    fit: 100,
+    titles: [
+      "applied ai engineer",
+      "ai engineer",
+      "ai solutions engineer",
+      "genai engineer",
+      "generative ai engineer",
+      "llm engineer",
+      "ai automation engineer",
+      "agentic ai engineer",
+      "ai program manager",
+      "ai product manager",
+      "ai delivery manager",
+      "ai engineering manager",
+      "engenheiro de ia",
+      "engenheira de ia",
+    ],
+  },
+  {
     id: "program",
     label: "Program Management",
     fit: 100,
     titles: [
       "technical program manager",
+      "technical program management",
+      "program management",
       "tpm",
       "program manager",
       "gerente de programas",

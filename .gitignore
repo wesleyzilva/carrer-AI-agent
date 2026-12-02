@@ -10,3 +10,4 @@ data/lancedb/
 data/browser-profile/
 data/screenshots/
 .DS_Store
+data/logs/

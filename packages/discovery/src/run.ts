@@ -1,0 +1,122 @@
+import { DISCOVERY_SOURCES, DISCOVERY_USER_AGENT, type AtsBoard, type DiscoverySourceId } from "@career/config";
+import { matchRole } from "@career/core";
+import { atsUrl, normalizeAshby, normalizeGreenhouse, normalizeLever } from "./sources/ats.js";
+import { himalayasUrls, normalizeHimalayas } from "./sources/himalayas.js";
+import { REMOTEOK_URL, normalizeRemoteOk } from "./sources/remoteok.js";
+import { REMOTIVE_URL, normalizeRemotive } from "./sources/remotive.js";
+import type { DiscoveredJob, FetchJson, PlannedRequest, SourceResult } from "./types.js";
+
+export interface DiscoverOptions {
+  sources: readonly DiscoverySourceId[];
+  queries: readonly string[];
+  boards: readonly AtsBoard[];
+  fetchJson: FetchJson;
+  /** Requisições já feitas hoje por fonte, para respeitar o teto diário de cada uma. */
+  requestsToday?: Partial<Record<DiscoverySourceId, number>> | undefined;
+  /** Pausa entre requisições, em ms (padrão 1500). */
+  delayMs?: number | undefined;
+}
+
+/** Uma requisição por busca (Himalayas), uma por fonte (Remotive, Remote OK) e uma por board de ATS. */
+export function planRequests(sources: readonly DiscoverySourceId[], queries: readonly string[], boards: readonly AtsBoard[]): PlannedRequest[] {
+  const plan: PlannedRequest[] = [];
+  for (const source of sources) {
+    if (source === "himalayas") plan.push(...himalayasUrls(queries).map((url) => ({ source, url })));
+    else if (source === "remotive") plan.push({ source, url: REMOTIVE_URL });
+    else if (source === "remoteok") plan.push({ source, url: REMOTEOK_URL });
+    else plan.push(...boards.filter((board) => board.ats === source).map((board) => ({ source, url: atsUrl(board), board })));
+  }
+  return plan;
+}
+
+function normalize(request: PlannedRequest, json: unknown): DiscoveredJob[] {
+  switch (request.source) {
+    case "himalayas":
+      return normalizeHimalayas(json);
+    case "remotive":
+      return normalizeRemotive(json);
+    case "remoteok":
+      return normalizeRemoteOk(json);
+    case "greenhouse":
+      return request.board ? normalizeGreenhouse(json, request.board) : [];
+    case "lever":
+      return request.board ? normalizeLever(json, request.board) : [];
+    case "ashby":
+      return request.board ? normalizeAshby(json, request.board) : [];
+  }
+}
+
+/** Vaga do cargo-alvo: o título casa com algum cluster de cargo (config/roles.ts). */
+export const isTargetRole = (title: string) => matchRole(title).cluster !== null;
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Busca as fontes em sequência, uma requisição por vez, sem passar do teto diário de cada fonte.
+ * Um erro numa requisição fica no resultado e não para as outras.
+ */
+export async function discover(opts: DiscoverOptions): Promise<SourceResult[]> {
+  const results = new Map<DiscoverySourceId, SourceResult>();
+  const used: Partial<Record<DiscoverySourceId, number>> = { ...opts.requestsToday };
+  const seen = new Set<string>();
+  const plan = planRequests(opts.sources, opts.queries, opts.boards);
+  const delay = opts.delayMs ?? 1500;
+
+  for (const [index, request] of plan.entries()) {
+    const result = results.get(request.source) ?? { source: request.source, requests: 0, skippedByLimit: 0, fetched: 0, jobs: [], errors: [] };
+    results.set(request.source, result);
+    if ((used[request.source] ?? 0) >= DISCOVERY_SOURCES[request.source].maxRequestsPerDay) {
+      result.skippedByLimit += 1;
+      continue;
+    }
+    used[request.source] = (used[request.source] ?? 0) + 1;
+    result.requests += 1;
+    try {
+      const jobs = normalize(request, await opts.fetchJson(request.url));
+      result.fetched += jobs.length;
+      for (const job of jobs) {
+        if (!isTargetRole(job.title) || seen.has(job.url)) continue;
+        seen.add(job.url);
+        result.jobs.push(job);
+      }
+    } catch (error) {
+      result.errors.push(`${request.board?.company ?? DISCOVERY_SOURCES[request.source].label}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    if (delay > 0 && index < plan.length - 1) await sleep(delay);
+  }
+  return [...results.values()];
+}
+
+export interface BoardCheck {
+  board: AtsBoard;
+  total: number;
+  target: number;
+  error: string | null;
+}
+
+/** Confere cada board de ATS: quantas vagas tem e quantas são do cargo-alvo. */
+export async function checkBoards(boards: readonly AtsBoard[], fetchJson: FetchJson, delayMs = 1000): Promise<BoardCheck[]> {
+  const checks: BoardCheck[] = [];
+  for (const [index, board] of boards.entries()) {
+    try {
+      const jobs = normalize({ source: board.ats, url: atsUrl(board), board }, await fetchJson(atsUrl(board)));
+      checks.push({ board, total: jobs.length, target: jobs.filter((job) => isTargetRole(job.title)).length, error: null });
+    } catch (error) {
+      checks.push({ board, total: 0, target: 0, error: error instanceof Error ? error.message : String(error) });
+    }
+    if (delayMs > 0 && index < boards.length - 1) await sleep(delayMs);
+  }
+  return checks;
+}
+
+/** GET de JSON com User-Agent identificado e tempo limite. */
+export function makeFetchJson(opts: { userAgent?: string; timeoutMs?: number } = {}): FetchJson {
+  return async (url: string) => {
+    const response = await fetch(url, {
+      headers: { "User-Agent": opts.userAgent ?? DISCOVERY_USER_AGENT, Accept: "application/json" },
+      signal: AbortSignal.timeout(opts.timeoutMs ?? 30_000),
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.json() as Promise<unknown>;
+  };
+}

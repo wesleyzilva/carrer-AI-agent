@@ -49,6 +49,13 @@ pnpm career answer 1 "Willing to relocate?" --options "Yes,No" --no-llm
 pnpm career approve-answer "Why do you want to join us?" "Because..." --lang en
 pnpm career answers --status needs_review
 
+# Descobrir vagas pelas APIs públicas (Himalayas, Remotive, Remote OK, carreiras via Greenhouse/Lever/Ashby)
+pnpm career discover
+pnpm career discover --source himalayas,ats --dry-run
+pnpm career boards                 # confere os boards de carreira
+pnpm career digest                 # resumo das vagas do dia
+# Job diário no Windows: scripts/daily.ps1 (ver docs/DISCOVERY.md)
+
 # Guardrails de uma vaga (status, motivos, resposta de salário só no terminal)
 pnpm career guard 1
 
@@ -79,6 +86,7 @@ pnpm career timeline 3                         # marcos da execução #3
 | `@career/core` | Funções puras: normalização, hashes, idioma, senioridade, salário, modelo de trabalho, indústria, score, decisão, persona |
 | `@career/db` | SQLite + Drizzle: schema, repositórios, dedupe, cache de IA, eventos |
 | `@career/llm` | Ollama, motor de respostas rules-first, cover letter, guard anti-alucinação |
+| `@career/discovery` | Descoberta por API pública: Himalayas, Remotive, Remote OK, Greenhouse, Lever, Ashby (`docs/DISCOVERY.md`) |
 | `@career/browser` | Playwright: sessão persistente, comportamento humano, adaptadores (login/signup/profile-sync), timeline de bloqueios |
 | `@career/logger` | Log JSON estruturado |
 | `@career/cli` | Comandos acima |

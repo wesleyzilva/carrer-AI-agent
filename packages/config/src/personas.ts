@@ -24,7 +24,7 @@ export const PERSONAS: PersonaConfig[] = [
     id: "agentic_tpm",
     label: "Agentic Technical Program Manager",
     focus: ["Programs", "Transformation", "Cloud Migration", "Data Migration"],
-    clusters: ["program", "cloud"],
+    clusters: ["ai", "program", "cloud"],
     skills: ["Program Management", "Cloud Migration", "Data Migration", "Mainframe Modernization", "Agentic AI", "MCP", "Stakeholder Management"],
     summary: {
       pt: "TPM com 14+ anos liderando programas de transformação, migração para nuvem e dados em squads internacionais, aplicando IA agêntica para acelerar a entrega.",

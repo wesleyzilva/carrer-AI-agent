@@ -26,9 +26,13 @@ Cada fase só começa após consulta ao Context7 das libs envolvidas.
 - Timeline: `runs` + `run_events` só com marcos/bloqueios/erros; CLI `runs`, `timeline`.
 - ⬜ Validar seletores em execução real (DRY_RUN) em cada site.
 
-## Fase 3: Discovery
-- Playwright com sessão persistente e comportamento humano.
-- Scan incremental + cache; fontes adicionais (ATS públicos).
+## Fase 3: Discovery (parcial ✅)
+- ✅ APIs públicas, dentro dos termos de cada fonte: Himalayas, Remotive, Remote OK e carreiras via Greenhouse, Lever e Ashby (`docs/DISCOVERY.md`).
+- ✅ Filtro de cargo-alvo, elegibilidade estruturada, guardrails antes de salvar, teto diário por fonte.
+- ✅ CLI `discover`, `boards`, `digest`; job diário no Windows (`scripts/daily.ps1`).
+- ⬜ Alertas por e-mail (LinkedIn, Indeed, Wellfound) lidos do Gmail.
+- ⬜ Nota de evidência do #askToTPM (portfolio) somada ao score.
+- Sem navegador para descobrir vagas: os termos de LinkedIn, Indeed e Glassdoor proíbem.
 - Descoberta de empresas e tendências.
 
 ## Fase 4: IA local (parcial ✅)

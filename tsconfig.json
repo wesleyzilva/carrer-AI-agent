@@ -1,12 +1,29 @@
 {
   "files": [],
   "references": [
-    { "path": "packages/config" },
-    { "path": "packages/core" },
-    { "path": "packages/logger" },
-    { "path": "packages/db" },
-    { "path": "packages/llm" },
-    { "path": "packages/browser" },
-    { "path": "apps/cli" }
+    {
+      "path": "packages/config"
+    },
+    {
+      "path": "packages/core"
+    },
+    {
+      "path": "packages/logger"
+    },
+    {
+      "path": "packages/db"
+    },
+    {
+      "path": "packages/llm"
+    },
+    {
+      "path": "packages/browser"
+    },
+    {
+      "path": "packages/discovery"
+    },
+    {
+      "path": "apps/cli"
+    }
   ]
 }

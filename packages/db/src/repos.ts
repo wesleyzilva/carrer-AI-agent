@@ -129,6 +129,27 @@ export function makeRepos(db: Db) {
     return app;
   }
 
+  /** Requisições de descoberta feitas hoje (UTC) por fonte, para o teto diário de cada uma. */
+  function discoveryRequestsToday(): Record<string, number> {
+    const today = new Date().toISOString().slice(0, 10);
+    const rows = db
+      .select({ payload: events.payloadJson })
+      .from(events)
+      .where(and(eq(events.action, "discovery.fetch"), gte(events.ts, today)))
+      .all();
+    const totals: Record<string, number> = {};
+    for (const row of rows) {
+      const payload = JSON.parse(row.payload) as { source?: string; requests?: number };
+      if (payload.source) totals[payload.source] = (totals[payload.source] ?? 0) + (payload.requests ?? 0);
+    }
+    return totals;
+  }
+
+  /** Vagas descobertas desde uma data ISO, da maior para a menor nota. */
+  function jobsDiscoveredSince(sinceIso: string, limit = 200) {
+    return db.select().from(jobs).where(gte(jobs.discoveredAt, sinceIso)).orderBy(desc(jobs.score), desc(jobs.discoveredAt)).limit(limit).all();
+  }
+
   /** Histórico para os guardrails: empresa, cargo, URL e data de cada candidatura. */
   function applicationHistory() {
     return db
@@ -237,6 +258,8 @@ export function makeRepos(db: Db) {
     canApply,
     recordApplication,
     applicationHistory,
+    discoveryRequestsToday,
+    jobsDiscoveredSince,
     findAnswer,
     saveAnswer,
     touchAnswer,
