@@ -1,4 +1,5 @@
-import type { EnrichedJob } from "@career/core";
+import { GUARD_REASONS_PT } from "@career/config";
+import { publicDecision, type EnrichedJob, type GuardDecision } from "@career/core";
 
 export function printTable(rows: Array<Record<string, unknown>>) {
   if (rows.length === 0) { console.log("(vazio)"); return; }
@@ -8,6 +9,16 @@ export function printTable(rows: Array<Record<string, unknown>>) {
   console.log(line(cols));
   console.log(line(width.map((w) => "-".repeat(w))));
   for (const r of rows) console.log(line(cols.map((c) => String(r[c] ?? ""))));
+}
+
+const GUARD_LABEL = { ok: "pode candidatar", review: "confirmar antes", block: "não candidatar" } as const;
+
+/** Linha dos guardrails: status, motivos e salário da vaga. Sem piso e sem pretensão. */
+export function printGuard(d: GuardDecision) {
+  const pub = publicDecision(d);
+  const reasons = pub.reasons.map((r) => GUARD_REASONS_PT[r]).join("; ");
+  console.log(`guardrails ${GUARD_LABEL[pub.status]}${reasons ? `: ${reasons}` : ""}`);
+  if (pub.pay) console.log(`salário da vaga ${pub.pay} (${pub.engagement})`);
 }
 
 export function printJob(e: EnrichedJob) {

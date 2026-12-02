@@ -1,13 +1,13 @@
 #!/usr/bin/env tsx
 import { Command } from "commander";
 import { readFileSync } from "node:fs";
-import { enrichJob, type RawJob } from "@career/core";
+import { canSubmit, checkJob, compensationRates, enrichJob, type RawJob } from "@career/core";
 import { makeRepos, openDb, type JobStatus } from "@career/db";
 import { AnswerEngine, checkOllama, generateCoverLetter } from "@career/llm";
 import { log } from "@career/logger";
-import { SOURCES, type ApplyMode, type SiteId } from "@career/config";
+import { HUMAN_ONLY_ACTIONS, SOURCES, loadPrivatePolicy, type ApplyMode, type SiteId } from "@career/config";
 import { loginAction, profileSyncAction, signupAction } from "@career/browser";
-import { printJob, printTable } from "./format.js";
+import { printGuard, printJob, printTable } from "./format.js";
 
 // Carrega .env da raiz sem dependência externa.
 import { existsSync } from "node:fs";
@@ -17,6 +17,9 @@ const program = new Command();
 program.name("career").description("CareerAI Agent: descobre, pontua e prepara candidaturas (local-first).").version("0.1.0");
 
 const repos = () => makeRepos(openDb());
+// Pisos, pretensão e bloqueios privados: só do .env (GUARD_*). Ver docs/GUARDRAILS.md.
+const policy = () => loadPrivatePolicy(process.env);
+const SITE_IDS: SiteId[] = ["gupy", "linkedin", "indeed", "glassdoor"];
 
 program
   .command("doctor")
@@ -72,8 +75,10 @@ program
   .option("--json", "saída JSON")
   .action((o: { title: string; company: string; url: string; location?: string; salary?: string; description?: string; json?: boolean }) => {
     const e = enrichJob({ title: o.title, company: o.company, url: o.url, location: o.location, salaryText: o.salary, description: o.description });
+    const guard = checkJob({ title: o.title, company: o.company, url: o.url, location: o.location, salaryText: o.salary, description: o.description }, policy());
     if (o.json) { console.log(JSON.stringify(e, null, 2)); return; }
     printJob(e);
+    printGuard(guard);
   });
 
 program
@@ -157,12 +162,23 @@ program
   .description("Registra candidatura (manual/assistida) com todas as proteções de duplicidade")
   .option("--mode <mode>", "DRY_RUN | ASSISTED | AUTO", "ASSISTED")
   .option("--notes <text>")
-  .action((id: string, o: { mode: string; notes?: string }) => {
+  .option("--reviewed", "você conferiu os pontos em revisão dos guardrails")
+  .action((id: string, o: { mode: string; notes?: string; reviewed?: boolean }) => {
     const r = repos();
     const j = r.getJob(Number(id));
     if (!j) { console.error("vaga não encontrada"); process.exitCode = 1; return; }
     const check = r.canApply(j);
     if (!check.ok) { console.error(`bloqueado: ${check.reason}`); process.exitCode = 1; return; }
+    const guard = checkJob({ title: j.title, company: j.companyName, url: j.url, location: j.location, description: j.description }, policy(), r.applicationHistory());
+    printGuard(guard);
+    if (guard.status === "block") { console.error("bloqueado pelos guardrails"); process.exitCode = 1; return; }
+    if (guard.status === "review" && !o.reviewed) { console.error("confira os pontos acima e repita com --reviewed"); process.exitCode = 1; return; }
+    const site = SITE_IDS.find((s) => s === j.source);
+    if (o.mode === "AUTO" && (!site || !canSubmit(guard, site, "AUTO"))) {
+      console.error(`AUTO não permitido aqui. Fica com você: ${HUMAN_ONLY_ACTIONS[0]}`);
+      process.exitCode = 1;
+      return;
+    }
     const app = r.recordApplication(j, { persona: j.persona, mode: o.mode, notes: o.notes });
     r.logEvent("application.recorded", { mode: o.mode }, { jobId: j.id });
     log.info({ action: "application.recorded", company: j.companyName, role: j.title, persona: j.persona, score: j.score });
@@ -253,6 +269,40 @@ program
     if (!run) { console.error("run não encontrada"); process.exitCode = 1; return; }
     console.log(`#${run.id} ${run.site} ${run.action} [${run.mode}] → ${run.outcome}${run.blockReason ? ` (${run.blockReason})` : ""}`);
     printTable(events.map((e) => ({ ts: e.ts.slice(11, 19), status: e.status, step: e.step, detail: (e.detail ?? "").slice(0, 70), shot: e.screenshotPath ? "📷" : "" })));
+  });
+
+program
+  .command("guard <id>")
+  .description("Guardrails de uma vaga salva: status, motivos e a resposta de salário (só no seu terminal)")
+  .action((id: string) => {
+    const r = repos();
+    const j = r.getJob(Number(id));
+    if (!j) { console.error("vaga não encontrada"); process.exitCode = 1; return; }
+    const guard = checkJob({ title: j.title, company: j.companyName, url: j.url, location: j.location, description: j.description }, policy(), r.applicationHistory());
+    printGuard(guard);
+    if (guard.salaryAnswer) console.log(`resposta de salário: ${guard.salaryAnswer}`);
+    console.log(`fica com você: ${HUMAN_ONLY_ACTIONS.join("; ")}`);
+  });
+
+program
+  .command("rates")
+  .description("Base, pacote e breakeven por hora a partir do extrato de remuneração (nada é gravado)")
+  .requiredOption("--base <brl>", "salário-base por ano, R$")
+  .requiredOption("--package <brl>", "remuneração total por ano, R$")
+  .requiredOption("--usd-brl <rate>", "R$ por US$")
+  .option("--billable-hours <h>", "horas faturáveis por ano como contrato", "1832")
+  .option("--contractor-costs <share>", "custos de PJ sobre o faturamento", "0.175")
+  .action((o: { base: string; package: string; usdBrl: string; billableHours: string; contractorCosts: string }) => {
+    const rates = compensationRates({
+      baseBrlYear: Number(o.base),
+      packageBrlYear: Number(o.package),
+      usdBrl: Number(o.usdBrl),
+      billableHours: Number(o.billableHours),
+      contractorCosts: Number(o.contractorCosts),
+    });
+    console.log(`salário-base por hora: USD ${rates.baseUsdH.toFixed(2)}`);
+    console.log(`pacote total por hora: USD ${rates.packageUsdH.toFixed(2)}`);
+    console.log(`breakeven como contrato: USD ${rates.breakEvenUsdH.toFixed(2)}`);
   });
 
 program
