@@ -6,7 +6,7 @@ Plataforma local-first para descobrir, avaliar e automatizar candidaturas alinha
 
 ## Estado atual
 
-Fases 0–2.5 prontas: monorepo pnpm, `@career/config`, `@career/core` (determinístico, testado), `@career/db` (SQLite+Drizzle), `@career/llm` (Ollama + guard), CLI `pnpm career`. `@career/browser` pronto: sessão persistente, login/signup/profile-sync nos 4 sites, timeline de bloqueios (`docs/BROWSER.md`). Pendente: discovery de vagas, LanceDB, dashboard, auto-apply.
+Fases 0–2.5 prontas: monorepo pnpm, `@career/config`, `@career/core` (determinístico, testado), `@career/db` (SQLite+Drizzle), `@career/llm` (Ollama + guard), CLI `pnpm career`. `@career/browser` pronto: sessão persistente, login/signup/profile-sync nos 4 sites, timeline de bloqueios (`docs/BROWSER.md`). Guardrails prontos (`docs/GUARDRAILS.md`). `@career/discovery` pronto: descoberta por API pública (Himalayas, Remotive, Remote OK, Greenhouse, Lever, Ashby), `discover`, `boards`, `digest` e job diário no Windows (`docs/DISCOVERY.md`). Pendente: alertas por e-mail, LanceDB, dashboard, auto-apply.
 
 Convenções de código: funções puras no core; pesos só em `config/scoring.ts`; todo texto de IA passa por `guardGeneratedText`; nunca gravar dados pessoais (telefone, e-mail) no repositório, só em `.env` (`PROFILE_*`); testes Vitest ao lado do código (`*.test.ts`); `pnpm typecheck && pnpm test` antes de encerrar.
 
@@ -24,6 +24,7 @@ Convenções de código: funções puras no core; pesos só em `config/scoring.t
 
 ## Clusters de cargos
 
+- **IA aplicada**: Applied AI Engineer, AI Engineer, GenAI/LLM Engineer, AI Program/Product/Delivery/Engineering Manager.
 - **Tecnologia**: Technology/Engineering/Software Engineering/IT/Platform Manager, Head of Technology, Technology Lead.
 - **Programas**: TPM, Program Manager, Technical Project Manager, Project Manager, Delivery Manager, Transformation Manager, PMO Manager.
 - **Agile**: Scrum Master, Senior SM, Agile Coach, Agile Delivery Manager, RTE, Agile Program Manager, Agile Transformation Lead.

@@ -1,11 +1,22 @@
 #!/usr/bin/env tsx
 import { Command } from "commander";
 import { readFileSync } from "node:fs";
-import { canSubmit, checkJob, compensationRates, enrichJob, type RawJob } from "@career/core";
-import { makeRepos, openDb, type JobStatus } from "@career/db";
+import { canSubmit, checkJob, compensationRates, enrichJob, publicDecision, type RawJob } from "@career/core";
+import { checkBoards, discover, makeFetchJson } from "@career/discovery";
+import { makeRepos, openDb, type Job, type JobStatus } from "@career/db";
 import { AnswerEngine, checkOllama, generateCoverLetter } from "@career/llm";
 import { log } from "@career/logger";
-import { HUMAN_ONLY_ACTIONS, SOURCES, loadPrivatePolicy, type ApplyMode, type SiteId } from "@career/config";
+import {
+  ATS_BOARDS,
+  DISCOVERY_QUERIES,
+  DISCOVERY_SOURCES,
+  HUMAN_ONLY_ACTIONS,
+  SOURCES,
+  loadPrivatePolicy,
+  type ApplyMode,
+  type DiscoverySourceId,
+  type SiteId,
+} from "@career/config";
 import { loginAction, profileSyncAction, signupAction } from "@career/browser";
 import { printGuard, printJob, printTable } from "./format.js";
 
@@ -20,6 +31,17 @@ const repos = () => makeRepos(openDb());
 // Pisos, pretensão e bloqueios privados: só do .env (GUARD_*). Ver docs/GUARDRAILS.md.
 const policy = () => loadPrivatePolicy(process.env);
 const SITE_IDS: SiteId[] = ["gupy", "linkedin", "indeed", "glassdoor"];
+/** Vaga salva → entrada dos guardrails, com o salário que o núcleo já extraiu. */
+const guardInput = (j: Job) => ({
+  title: j.title,
+  company: j.companyName,
+  url: j.url,
+  location: j.location,
+  description: j.description,
+  salaryText: j.salaryMin
+    ? `${j.currency === "unknown" ? "" : j.currency} ${j.salaryMin}${j.salaryMax && j.salaryMax !== j.salaryMin ? `-${j.salaryMax}` : ""}${j.salaryPeriod === "unknown" ? "" : ` per ${j.salaryPeriod}`}`.trim()
+    : undefined,
+});
 
 program
   .command("doctor")
@@ -169,7 +191,7 @@ program
     if (!j) { console.error("vaga não encontrada"); process.exitCode = 1; return; }
     const check = r.canApply(j);
     if (!check.ok) { console.error(`bloqueado: ${check.reason}`); process.exitCode = 1; return; }
-    const guard = checkJob({ title: j.title, company: j.companyName, url: j.url, location: j.location, description: j.description }, policy(), r.applicationHistory());
+    const guard = checkJob(guardInput(j), policy(), r.applicationHistory());
     printGuard(guard);
     if (guard.status === "block") { console.error("bloqueado pelos guardrails"); process.exitCode = 1; return; }
     if (guard.status === "review" && !o.reviewed) { console.error("confira os pontos acima e repita com --reviewed"); process.exitCode = 1; return; }
@@ -271,6 +293,97 @@ program
     printTable(events.map((e) => ({ ts: e.ts.slice(11, 19), status: e.status, step: e.step, detail: (e.detail ?? "").slice(0, 70), shot: e.screenshotPath ? "📷" : "" })));
   });
 
+// ---------- Descoberta por API pública (docs/DISCOVERY.md) ----------
+const parseSources = (list: string): DiscoverySourceId[] => {
+  const ids = new Set<DiscoverySourceId>();
+  for (const item of list.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean)) {
+    if (item === "ats") ["greenhouse", "lever", "ashby"].forEach((s) => ids.add(s as DiscoverySourceId));
+    else if (item in DISCOVERY_SOURCES) ids.add(item as DiscoverySourceId);
+    else throw new Error(`fonte inválida: ${item}`);
+  }
+  return [...ids];
+};
+
+program
+  .command("discover")
+  .description("Descobre vagas pelas APIs públicas, aplica os guardrails e salva as que não forem bloqueadas")
+  .option("--source <list>", "himalayas,remotive,remoteok,ats (ats = Greenhouse, Lever e Ashby)", "himalayas,remotive,remoteok,ats")
+  .option("--dry-run", "busca e avalia, sem salvar vagas")
+  .action(async (o: { source: string; dryRun?: boolean }) => {
+    const r = repos();
+    const guardPolicy = policy();
+    const history = r.applicationHistory();
+    const started = Date.now();
+    const results = await discover({
+      sources: parseSources(o.source),
+      queries: DISCOVERY_QUERIES,
+      boards: ATS_BOARDS,
+      fetchJson: makeFetchJson(),
+      requestsToday: r.discoveryRequestsToday(),
+    });
+    const rows: Array<Record<string, unknown>> = [];
+    for (const res of results) {
+      const counts = { novas: 0, repetidas: 0, ok: 0, revisar: 0, bloqueadas: 0 };
+      const blockedBy: Record<string, number> = {};
+      for (const job of res.jobs) {
+        // A fonte já diz que a vaga não aceita quem trabalha do Brasil: bloqueia antes do texto.
+        const guard = job.eligibleFromBrazil === false ? null : checkJob(job, guardPolicy, history);
+        if (!guard || guard.status === "block") {
+          counts.bloqueadas += 1;
+          for (const reason of guard?.reasons ?? ["location_restricted"]) blockedBy[reason] = (blockedBy[reason] ?? 0) + 1;
+          continue;
+        }
+        if (guard.status === "ok") counts.ok += 1;
+        else counts.revisar += 1;
+        if (o.dryRun) continue;
+        const saved = r.upsertJob(enrichJob(job));
+        if (saved.created) counts.novas += 1;
+        else counts.repetidas += 1;
+      }
+      // As requisições contam para o teto diário mesmo no --dry-run.
+      r.logEvent("discovery.fetch", { source: res.source, requests: res.requests, fetched: res.fetched, target: res.jobs.length, ...counts, blockedBy, errors: res.errors.length, dryRun: Boolean(o.dryRun) });
+      rows.push({ fonte: DISCOVERY_SOURCES[res.source].label, req: res.requests, teto: res.skippedByLimit || "", vagas: res.fetched, alvo: res.jobs.length, ...counts, erros: res.errors.length });
+    }
+    printTable(rows);
+    for (const res of results) for (const error of res.errors) console.error(`erro ${error}`);
+    log.info({ action: "discovery.finished", duration: Date.now() - started });
+    if (o.dryRun) console.log("(--dry-run: nada foi salvo)");
+  });
+
+program
+  .command("boards")
+  .description("Confere os boards de carreira (ATS_BOARDS): vagas abertas e vagas do cargo-alvo em cada um")
+  .action(async () => {
+    const checks = await checkBoards(ATS_BOARDS, makeFetchJson());
+    printTable(checks.map((c) => ({ empresa: c.board.company, ats: c.board.ats, board: c.board.token, vagas: c.total, alvo: c.target, status: c.error ?? "ok" })));
+  });
+
+program
+  .command("digest")
+  .description("Resumo das vagas descobertas: nota, guardrails, salário anunciado e fonte (sem piso e sem pretensão)")
+  .option("--days <n>", "janela em dias", (v) => Number(v), 1)
+  .option("--limit <n>", "máximo de vagas", (v) => Number(v), 20)
+  .action((o: { days: number; limit: number }) => {
+    const r = repos();
+    const guardPolicy = policy();
+    const history = r.applicationHistory();
+    const since = new Date(Date.now() - o.days * 86_400_000).toISOString();
+    const picked: Array<{ id: number; url: string; row: Record<string, unknown> }> = [];
+    for (const j of r.jobsDiscoveredSince(since)) {
+      if (j.status === "REJECTED" || j.status === "APPLIED") continue;
+      const guard = checkJob(guardInput(j), guardPolicy, history);
+      if (guard.status === "block") continue;
+      const pub = publicDecision(guard);
+      picked.push({ id: j.id, url: j.url, row: { id: j.id, nota: j.score, guardrails: pub.status, salario: pub.pay, cargo: j.title.slice(0, 44), empresa: j.companyName.slice(0, 22), fonte: j.source ?? "" } });
+      if (picked.length >= o.limit) break;
+    }
+    printTable(picked.map((p) => p.row));
+    for (const p of picked) console.log(`#${p.id} ${p.url}`);
+    const sources = [...new Set(picked.map((p) => String(p.row.fonte)))].filter((s): s is DiscoverySourceId => s in DISCOVERY_SOURCES);
+    if (sources.length) console.log(`Fontes: ${sources.map((s) => DISCOVERY_SOURCES[s].attribution).join("; ")}.`);
+    console.log("Detalhes e resposta de salário: pnpm career guard <id>");
+  });
+
 program
   .command("guard <id>")
   .description("Guardrails de uma vaga salva: status, motivos e a resposta de salário (só no seu terminal)")
@@ -278,7 +391,7 @@ program
     const r = repos();
     const j = r.getJob(Number(id));
     if (!j) { console.error("vaga não encontrada"); process.exitCode = 1; return; }
-    const guard = checkJob({ title: j.title, company: j.companyName, url: j.url, location: j.location, description: j.description }, policy(), r.applicationHistory());
+    const guard = checkJob(guardInput(j), policy(), r.applicationHistory());
     printGuard(guard);
     if (guard.salaryAnswer) console.log(`resposta de salário: ${guard.salaryAnswer}`);
     console.log(`fica com você: ${HUMAN_ONLY_ACTIONS.join("; ")}`);

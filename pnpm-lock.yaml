@@ -35,6 +35,9 @@ importers:
       '@career/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@career/discovery':
+        specifier: workspace:*
+        version: link:../../packages/discovery
       '@career/llm':
         specifier: workspace:*
         version: link:../../packages/llm
@@ -89,6 +92,15 @@ importers:
       drizzle-kit:
         specifier: ^0.31.0
         version: 0.31.11
+
+  packages/discovery:
+    dependencies:
+      '@career/config':
+        specifier: workspace:*
+        version: link:../config
+      '@career/core':
+        specifier: workspace:*
+        version: link:../core
 
   packages/llm:
     dependencies:

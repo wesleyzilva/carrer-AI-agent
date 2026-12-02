@@ -15,6 +15,7 @@
     "@career/config": "workspace:*",
     "@career/core": "workspace:*",
     "@career/db": "workspace:*",
+    "@career/discovery": "workspace:*",
     "@career/llm": "workspace:*",
     "@career/logger": "workspace:*",
     "commander": "^14.0.0"
