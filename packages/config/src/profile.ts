@@ -1,5 +1,6 @@
 /**
- * Perfil estruturado do candidato. Fonte: CLAUDE.md.
+ * Perfil estruturado do candidato. Fonte: CLAUDE.md e o CV do portfolio
+ * (github.com/wesleyzilva/portfolio, scripts/cv/content/en.json), que segue o LinkedIn.
  * Tudo que a IA gera é conferido contra estes dados (anti-alucinação).
  * Campos pessoais sensíveis (telefone, endereço) ficam em .env / profile.local.json, nunca aqui.
  */
@@ -7,6 +8,7 @@ export const PROFILE = {
   name: "Wesley Gomes da Silva",
   yearsOfExperience: 14,
   positioning: [
+    "Applied AI Engineer",
     "Agentic Technical Program Manager",
     "Technical Product Owner",
     "Technology Manager",
@@ -66,11 +68,55 @@ export const PROFILE = {
     "Figma",
     "GitHub Copilot",
     "Claude",
+    "ChatGPT",
+    "Cursor",
     "MCP",
+    "LLM",
+    "RAG",
+    "AI Agents",
+    "Agent Skills",
+    "MLOps",
+    "TensorFlow.js",
+    "Python",
+    "SQL",
+    "Kubernetes",
+    "Terraform",
+    "Docker",
+    "CI/CD",
+    "Java",
+    "Spring",
+    "Spring Boot",
+    ".NET",
+    "dotnet",
+    "Angular",
+    "React",
+    "TypeScript",
+    "JavaScript",
+    "Next.js",
+    "NestJS",
+    "Oracle",
+    "PL/SQL",
+    "Shell Script",
+    "Azure DevOps",
+    "ServiceNow",
+    "OutSystems",
+    "Salesforce",
     "Scrum",
     "Kanban",
     "SAFe",
+    "PSM",
   ],
+  /** Certificações reais (LinkedIn). Só estas podem ser citadas em texto gerado. */
+  certifications: [
+    "Professional Scrum Master III (PSM III)",
+    "Lean Six Sigma Yellow Belt",
+    "Certified Angular Developer",
+    "Certified JavaScript Developer",
+    "Datadog - Tagging Best Practices",
+    "Datadog - Dashboards",
+  ],
+  /** Como as certificações aparecem em texto: o guard aceita menção a certificação só com uma destas. */
+  certificationAliases: ["psm", "professional scrum master", "six sigma", "angular developer", "javascript developer", "datadog"],
   languages: { pt: "native", en: "professional" } as const,
   location: { country: "BR", city: "São Paulo", timezone: "America/Sao_Paulo" },
   workPreferences: {

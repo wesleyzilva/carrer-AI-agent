@@ -9,11 +9,18 @@ describe("guardGeneratedText", () => {
     expect(r.ok).toBe(true);
   });
   it("reprova anos inflados e ferramentas fora do perfil", () => {
-    const r = guardGeneratedText("With 20 years of experience in Kubernetes and Terraform, I am AWS certified.");
+    const r = guardGeneratedText("With 20 years of experience in Rust and Snowflake, I am AWS certified.");
     expect(r.ok).toBe(false);
     expect(r.issues.join(" ")).toMatch(/20 anos/);
-    expect(r.issues.join(" ")).toMatch(/kubernetes/);
-    expect(r.issues.join(" ")).toMatch(/certifica/);
+    expect(r.issues.join(" ")).toMatch(/rust/);
+    expect(r.issues.join(" ")).toMatch(/aws certified/);
+  });
+  it("aprova o que está no CV: Kubernetes, Terraform e PSM III", () => {
+    const r = guardGeneratedText("I ran the AWS migration hands-on with Kubernetes and Terraform, and I hold the PSM III certification.");
+    expect(r.ok).toBe(true);
+  });
+  it("reprova certificação que não está no perfil", () => {
+    expect(guardGeneratedText("I am certified in Kubernetes administration.").ok).toBe(false);
   });
   it("reprova placeholder", () => {
     expect(guardGeneratedText("Dear [Company], ...").ok).toBe(false);

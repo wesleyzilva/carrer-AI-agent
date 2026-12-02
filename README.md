@@ -49,8 +49,15 @@ pnpm career answer 1 "Willing to relocate?" --options "Yes,No" --no-llm
 pnpm career approve-answer "Why do you want to join us?" "Because..." --lang en
 pnpm career answers --status needs_review
 
-# Registrar candidatura (com todas as proteções de duplicidade)
+# Guardrails de uma vaga (status, motivos, resposta de salário só no terminal)
+pnpm career guard 1
+
+# Registrar candidatura (duplicidade + guardrails; vaga em revisão pede --reviewed)
 pnpm career apply 1 --mode ASSISTED
+pnpm career apply 1 --mode ASSISTED --reviewed
+
+# Recalcular os pisos do .env a partir do extrato de remuneração (nada é gravado)
+pnpm career rates --base 120000 --package 200000 --usd-brl 5.5
 
 # Métricas
 pnpm career stats
@@ -82,6 +89,7 @@ pnpm career timeline 3                         # marcos da execução #3
 - Mesma vaga nunca é processada duas vezes (URL normalizada + hash empresa/título/local).
 - Nunca aplica duas vezes (`application_hash` + checagem por vaga + status).
 - Texto gerado por IA entra como `needs_review` e passa pelo guard (anos, ferramentas, certificações, placeholders).
+- Guardrails (`docs/GUARDRAILS.md`): salário abaixo do piso, vaga que não aceita Brasil, golpe, empresa bloqueada e candidatura repetida nunca recebem candidatura; pisos e pretensão só no `.env`; AUTO nunca em LinkedIn, Indeed ou Glassdoor.
 - Mesma entrada → mesmo documento (cache por `input_hash`, seed fixa no Ollama).
 
 ## Próximos passos

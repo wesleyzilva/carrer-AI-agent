@@ -12,7 +12,7 @@ Convenções de código: funções puras no core; pesos só em `config/scoring.t
 
 ## Perfil
 
-- Posicionamento: Agentic Technical Program Manager, Technical Product Owner, Technology Manager/Coordinator, Agile Delivery Manager. Complementares: Engineering Manager, Data & Observability Manager.
+- Posicionamento: Applied AI Engineer & Agentic TPM (headline do portfolio e do LinkedIn); também Technical Product Owner, Technology Manager/Coordinator, Agile Delivery Manager. Complementares: Engineering Manager, Data & Observability Manager.
 - 14+ anos. Liderança de squads internacionais, times distribuídos, cross-functional.
 - Forças: Global Delivery, Agile, TPM, Cybersecurity, Cloud/Data Migration, Databricks, DevSecOps, Observability, Payments, CRM, Mainframe Modernization, AI-Driven Delivery, Stakeholder Mgmt.
 - Domínios: Payments, HR, Legal Tech, Cybersecurity, CRM, Billing, Mainframe, Cloud, Data Platforms, Customer Success, AI Products.
@@ -71,6 +71,15 @@ Remote USD = 100 · Remote BR = 90 · Hybrid = 70 · Onsite = 40.
 - `< 70` REJECT
 
 Score é **determinístico** (indústria, empresa, cargo, skills, modelo de trabalho, moeda, senioridade). Nunca via IA.
+
+## Guardrails
+
+Detalhes em `docs/GUARDRAILS.md`. Os guardrails vencem o score: `block` nunca recebe candidatura, `review` fica no máximo em revisão manual, AUTO só com guardrail `ok` e nunca em LinkedIn, Indeed ou Glassdoor (`NEVER_AUTO_SITES`).
+
+- Pisos de salário, pretensão, câmbio, empresas bloqueadas e termos internos só no `.env` (`GUARD_*`); nunca no repositório, em log, no banco de vagas ou em resumo. Sem pisos, nada é liberado.
+- Contrato (PJ, B2B, 1099, freelance) e vaga sem tipo usam o piso de contrato (breakeven). Emprego (CLT, W-2, EOR) compara salário-base com o salário-base atual.
+- Respostas passam por `checkAnswers` antes do Enviar; texto gerado continua passando por `guardGeneratedText`.
+- Ficam com a pessoa: Enviar fora de AUTO liberado, testes e entrevistas, criar conta, aceitar termos, captcha, declarações, convite ou mensagem no LinkedIn.
 
 ## Personas (seleção automática)
 

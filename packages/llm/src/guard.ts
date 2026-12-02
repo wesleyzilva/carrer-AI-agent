@@ -29,16 +29,17 @@ export function guardGeneratedText(text: string, extraAllowedTerms: string[] = [
     "pmp", "csm", "psm", "safe agilist", "aws certified", "azure certified", "gcp certified",
   ];
   const allowed = new Set(
-    [...PROFILE.tools, ...PROFILE.strengths, ...PROFILE.domains, ...extraAllowedTerms].map((x) => normalizeText(x)),
+    [...PROFILE.tools, ...PROFILE.strengths, ...PROFILE.domains, ...PROFILE.certifications, ...extraAllowedTerms].map((x) => normalizeText(x)),
   );
   for (const term of WATCHLIST) {
     const re = new RegExp(`(^|[^a-z0-9])${term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^a-z0-9])`);
     if (re.test(t) && !allowed.has(normalizeText(term))) issues.push(`cita "${term}", que não está no perfil`);
   }
 
-  // 3. Certificações inventadas.
-  if (/\b(certified|certifica[çc][aã]o|certificado)\b/.test(t) && !allowed.has("certified")) {
-    issues.push("menciona certificação; nenhuma certificação está cadastrada no perfil");
+  // 3. Certificações inventadas: menção a certificação só com uma das cadastradas no perfil.
+  const knownCertification = PROFILE.certificationAliases.some((alias) => t.includes(normalizeText(alias)));
+  if (/\b(certified|certifica[çc][aã]o|certificado)\b/.test(t) && !knownCertification) {
+    issues.push("menciona certificação que não está no perfil");
   }
 
   // 4. Placeholders que o modelo esqueceu de preencher.

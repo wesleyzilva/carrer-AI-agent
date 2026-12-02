@@ -129,6 +129,15 @@ export function makeRepos(db: Db) {
     return app;
   }
 
+  /** Histórico para os guardrails: empresa, cargo, URL e data de cada candidatura. */
+  function applicationHistory() {
+    return db
+      .select({ company: jobs.companyName, title: jobs.title, url: jobs.url, appliedAt: applications.appliedAt })
+      .from(applications)
+      .innerJoin(jobs, eq(applications.jobId, jobs.id))
+      .all();
+  }
+
   // ---- Banco de respostas ----
   function findAnswer(questionHash: string) {
     return db.select().from(answers).where(eq(answers.questionHash, questionHash)).get() ?? null;
@@ -227,6 +236,7 @@ export function makeRepos(db: Db) {
     setJobStatus,
     canApply,
     recordApplication,
+    applicationHistory,
     findAnswer,
     saveAnswer,
     touchAnswer,
