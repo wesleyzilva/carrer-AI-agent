@@ -6,11 +6,17 @@ import {
   htmlToText,
   isTargetRole,
   normalizeAshby,
+  normalizeBambooHr,
   normalizeGreenhouse,
   normalizeHimalayas,
   normalizeLever,
   normalizeRemoteOk,
   normalizeRemotive,
+  normalizeSmartRecruiters,
+  normalizeWorkable,
+  normalizeWorkday,
+  atsBody,
+  atsUrl,
   planRequests,
 } from "./index.js";
 
@@ -236,5 +242,83 @@ describe("discover", () => {
     expect(checkJob(remoteOk!, policy, [], "2026-12-02").reasons).toContain("location_restricted");
     // Contrato de 45-60/h cruza o piso fictício de 50: revisão, não bloqueio.
     expect(checkJob(ashby!, policy, [], "2026-12-02").reasons).toContain("pay_range_crosses_floor");
+  });
+});
+
+
+// Formatos montados da documentação de cada fornecedor (NÃO conferidos ao vivo); valores fictícios.
+describe("ATS adicionais", () => {
+  it("SmartRecruiters: monta o link público e lê local, remoto e tipo", () => {
+    const board: AtsBoard = { company: "Acme", ats: "smartrecruiters", token: "Acme1" };
+    const jobs = normalizeSmartRecruiters(
+      { content: [{ id: "7440001", name: "Technical Program Manager", releasedDate: "2026-12-01T10:00:00Z", company: { name: "Acme" }, typeOfEmployment: { label: "Full-time" }, location: { city: "Sao Paulo", country: "br", remote: true } }, { id: "2" }] },
+      board,
+    );
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]).toMatchObject({ url: "https://jobs.smartrecruiters.com/Acme1/7440001", employmentType: "Full-time", workModelHint: "remote", eligibleFromBrazil: true, source: "smartrecruiters" });
+    expect(atsUrl(board)).toBe("https://api.smartrecruiters.com/v1/companies/Acme1/postings?limit=100");
+  });
+
+  it("Workable: usa url ou shortlink e marca remoto", () => {
+    const board: AtsBoard = { company: "Acme", ats: "workable", token: "acme" };
+    const jobs = normalizeWorkable(
+      { jobs: [{ title: "Engineering Manager", shortlink: "https://apply.workable.com/j/ABC", employment_type: "Full-time", telecommuting: true, country: "Brazil", description: "<p>Lead &amp; ship</p>" }, { title: "Sem link" }] },
+      board,
+    );
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]).toMatchObject({ url: "https://apply.workable.com/j/ABC", workModelHint: "remote", eligibleFromBrazil: true });
+    expect(jobs[0]?.description).toContain("Employment type: Full-time");
+    expect(jobs[0]?.description).toContain("Lead & ship");
+  });
+
+  it("BambooHR: monta o link da vaga e descarta item sem id ou título", () => {
+    const board: AtsBoard = { company: "Acme", ats: "bamboohr", token: "acme" };
+    const jobs = normalizeBambooHr({ result: [{ id: 12, jobOpeningName: "Delivery Manager", employmentStatusLabel: "Full-Time", isRemote: true, location: { city: "Lisbon" } }, { id: 13 }, { jobOpeningName: "Sem id" }] }, board);
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]).toMatchObject({ url: "https://acme.bamboohr.com/careers/12", workModelHint: "remote" });
+  });
+
+  it("Workday: lista por POST, monta o link e exige dc/site", () => {
+    const board: AtsBoard = { company: "Acme", ats: "workday", token: "acme", workday: { dc: 5, site: "External", searchText: "program manager" } };
+    expect(atsUrl(board)).toBe("https://acme.wd5.myworkdayjobs.com/wday/cxs/acme/External/jobs");
+    expect(JSON.parse(atsBody(board) ?? "{}")).toEqual({ appliedFacets: {}, limit: 20, offset: 0, searchText: "program manager" });
+    const jobs = normalizeWorkday({ jobPostings: [{ title: "Program Manager", externalPath: "/job/Remote/Program-Manager_R1", locationsText: "Remote - Brazil" }, { title: "Sem caminho" }] }, board);
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]?.url).toBe("https://acme.wd5.myworkdayjobs.com/External/job/Remote/Program-Manager_R1");
+    expect(jobs[0]?.eligibleFromBrazil).toBe(true);
+    expect(() => atsUrl({ company: "X", ats: "workday", token: "x" })).toThrow();
+    expect(atsBody({ company: "X", ats: "greenhouse", token: "x" })).toBeUndefined();
+  });
+
+  it("discover envia o corpo do POST só ao Workday", async () => {
+    const calls: Array<{ url: string; body?: string | undefined }> = [];
+    const boards: AtsBoard[] = [
+      { company: "Acme", ats: "workday", token: "acme", workday: { dc: 1, site: "Careers" } },
+      { company: "Beta", ats: "workable", token: "beta" },
+    ];
+    await discover({
+      sources: ["workday", "workable"],
+      queries: [],
+      boards,
+      delayMs: 0,
+      fetchJson: async (url, init) => {
+        calls.push({ url, body: init?.body });
+        return {};
+      },
+    });
+    expect(calls).toHaveLength(2);
+    expect(calls[0]?.body).toContain('"limit":20');
+    expect(calls[1]?.body).toBeUndefined();
+  });
+
+  it("registro: grupo ats só tem API documentada; redes de talento não são varridas", async () => {
+    const { DOCUMENTED_ATS, SOURCE_REGISTRY, DISCOVERY_SOURCES } = await import("@career/config");
+    expect(DOCUMENTED_ATS).not.toContain("workday");
+    expect(DOCUMENTED_ATS).not.toContain("bamboohr");
+    for (const entry of SOURCE_REGISTRY.filter((e) => e.status === "api" || e.status === "api_unofficial")) {
+      if (entry.group === "ats") expect(DISCOVERY_SOURCES[entry.id as keyof typeof DISCOVERY_SOURCES]).toBeDefined();
+    }
+    expect(SOURCE_REGISTRY.filter((e) => e.group === "network").every((e) => e.status === "network")).toBe(true);
+    expect(new Set(SOURCE_REGISTRY.map((e) => e.id)).size).toBe(SOURCE_REGISTRY.length);
   });
 });

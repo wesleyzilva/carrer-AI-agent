@@ -12,14 +12,16 @@ export interface DiscoveredJob extends RawJob {
   eligibleFromBrazil?: boolean | undefined;
 }
 
-/** GET que devolve JSON. Injetável para testes. */
-export type FetchJson = (url: string) => Promise<unknown>;
+/** Requisição que devolve JSON: GET, ou POST com corpo JSON (Workday). Injetável para testes. */
+export type FetchJson = (url: string, init?: { body?: string }) => Promise<unknown>;
 
 /** Uma requisição planejada para uma fonte. */
 export interface PlannedRequest {
   source: DiscoverySourceId;
   url: string;
   board?: AtsBoard | undefined;
+  /** Corpo JSON de um POST (Workday). Sem corpo, é GET. */
+  body?: string | undefined;
 }
 
 export interface SourceResult {

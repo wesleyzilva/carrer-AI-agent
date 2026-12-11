@@ -12,7 +12,24 @@ export function atsUrl(board: AtsBoard): string {
       return `https://api.lever.co/v0/postings/${token}?mode=json`;
     case "ashby":
       return `https://api.ashbyhq.com/posting-api/job-board/${token}?includeCompensation=true`;
+    case "smartrecruiters":
+      return `https://api.smartrecruiters.com/v1/companies/${token}/postings?limit=100`;
+    case "workable":
+      return `https://apply.workable.com/api/v1/widget/accounts/${token}?details=true`;
+    case "bamboohr":
+      return `https://${token}.bamboohr.com/careers/list`;
+    case "workday": {
+      const w = board.workday;
+      if (!w) throw new Error(`Workday ${board.company}: faltam dc e site em AtsBoard.workday`);
+      return `https://${token}.wd${w.dc}.myworkdayjobs.com/wday/cxs/${token}/${encodeURIComponent(w.site)}/jobs`;
+    }
   }
+}
+
+/** Corpo do POST de quem lista por POST (Workday); os outros ATS são GET. */
+export function atsBody(board: AtsBoard): string | undefined {
+  if (board.ats !== "workday") return undefined;
+  return JSON.stringify({ appliedFacets: {}, limit: 20, offset: 0, searchText: board.workday?.searchText ?? "" });
 }
 
 // ---------- Greenhouse (https://developers.greenhouse.io/job-board.html) ----------

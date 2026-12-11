@@ -8,3 +8,4 @@ export * from "./personas.js";
 export * from "./sources.js";
 export * from "./guardrails.js";
 export * from "./discovery.js";
+export * from "./registry.js";

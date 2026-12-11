@@ -10,7 +10,10 @@ import {
   ATS_BOARDS,
   DISCOVERY_QUERIES,
   DISCOVERY_SOURCES,
+  DOCUMENTED_ATS,
   HUMAN_ONLY_ACTIONS,
+  NETWORK_LIMITS,
+  SOURCE_REGISTRY,
   SOURCES,
   loadPrivatePolicy,
   type ApplyMode,
@@ -297,7 +300,7 @@ program
 const parseSources = (list: string): DiscoverySourceId[] => {
   const ids = new Set<DiscoverySourceId>();
   for (const item of list.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean)) {
-    if (item === "ats") ["greenhouse", "lever", "ashby"].forEach((s) => ids.add(s as DiscoverySourceId));
+    if (item === "ats") DOCUMENTED_ATS.forEach((s) => ids.add(s));
     else if (item in DISCOVERY_SOURCES) ids.add(item as DiscoverySourceId);
     else throw new Error(`fonte inválida: ${item}`);
   }
@@ -307,7 +310,7 @@ const parseSources = (list: string): DiscoverySourceId[] => {
 program
   .command("discover")
   .description("Descobre vagas pelas APIs públicas, aplica os guardrails e salva as que não forem bloqueadas")
-  .option("--source <list>", "himalayas,remotive,remoteok,ats (ats = Greenhouse, Lever e Ashby)", "himalayas,remotive,remoteok,ats")
+  .option("--source <list>", "himalayas,remotive,remoteok,ats (ats = Greenhouse, Lever, Ashby, SmartRecruiters e Workable; bamboohr e workday só por nome)", "himalayas,remotive,remoteok,ats")
   .option("--dry-run", "busca e avalia, sem salvar vagas")
   .action(async (o: { source: string; dryRun?: boolean }) => {
     const r = repos();
@@ -348,6 +351,19 @@ program
     for (const res of results) for (const error of res.errors) console.error(`erro ${error}`);
     log.info({ action: "discovery.finished", duration: Date.now() - started });
     if (o.dryRun) console.log("(--dry-run: nada foi salvo)");
+  });
+
+program
+  .command("sources")
+  .description("Lista as fontes de vagas do registro e como cada uma é tratada (api, manual, rede de talentos, fora)")
+  .option("--status <status>", "api | api_unofficial | manual | network | excluded")
+  .action((o: { status?: string }) => {
+    const rows = SOURCE_REGISTRY.filter((e) => !o.status || e.status === o.status);
+    const boards = (id: string) => ATS_BOARDS.filter((b) => b.ats === id).length;
+    printTable(rows.map((e) => ({ id: e.id, grupo: e.group, status: e.status, boards: e.discoverySource ? boards(e.discoverySource) : "", nota: e.note ?? "" })));
+    if (!o.status || o.status === "network") {
+      console.log(`Redes de talento: cadastro único, uma por vez, até ${NETWORK_LIMITS.maxPerDay}/dia, pausa de ${NETWORK_LIMITS.minGapMinutes}-${NETWORK_LIMITS.maxGapMinutes} min. Não são varridas.`);
+    }
   });
 
 program

@@ -2,8 +2,25 @@
  * Fontes de descoberta de vagas por API pública (docs/DISCOVERY.md). Nada de scraping:
  * cada fonte é usada dentro dos termos dela, com o link da vaga apontando para a fonte.
  */
-export type DiscoverySourceId = "himalayas" | "remotive" | "remoteok" | "greenhouse" | "lever" | "ashby";
-export type AtsKind = "greenhouse" | "lever" | "ashby";
+export type DiscoverySourceId =
+  | "himalayas"
+  | "remotive"
+  | "remoteok"
+  | "greenhouse"
+  | "lever"
+  | "ashby"
+  | "smartrecruiters"
+  | "workable"
+  | "bamboohr"
+  | "workday";
+export type AtsKind = "greenhouse" | "lever" | "ashby" | "smartrecruiters" | "workable" | "bamboohr" | "workday";
+
+/**
+ * ATS cuja lista de vagas é uma API documentada pelo próprio fornecedor. Entram no grupo `ats` da CLI.
+ * BambooHR e Workday não têm API pública documentada (são os endpoints das próprias páginas de carreira):
+ * só rodam quando pedidos por nome (`--source workday,bamboohr`).
+ */
+export const DOCUMENTED_ATS: readonly AtsKind[] = ["greenhouse", "lever", "ashby", "smartrecruiters", "workable"];
 
 export interface DiscoverySource {
   id: DiscoverySourceId;
@@ -58,6 +75,34 @@ export const DISCOVERY_SOURCES: Record<DiscoverySourceId, DiscoverySource> = {
     attribution: "site de carreiras da empresa (Ashby)",
     terms: "https://developers.ashbyhq.com/docs/public-job-posting-api",
   },
+  smartrecruiters: {
+    id: "smartrecruiters",
+    label: "Carreiras (SmartRecruiters)",
+    maxRequestsPerDay: 100,
+    attribution: "site de carreiras da empresa (SmartRecruiters)",
+    terms: "https://developers.smartrecruiters.com/docs/posting-api",
+  },
+  workable: {
+    id: "workable",
+    label: "Carreiras (Workable)",
+    maxRequestsPerDay: 100,
+    attribution: "site de carreiras da empresa (Workable)",
+    terms: "https://workable.readme.io/",
+  },
+  bamboohr: {
+    id: "bamboohr",
+    label: "Carreiras (BambooHR)",
+    maxRequestsPerDay: 50,
+    attribution: "site de carreiras da empresa (BambooHR)",
+    terms: "sem API pública documentada: confira os termos antes de usar",
+  },
+  workday: {
+    id: "workday",
+    label: "Carreiras (Workday)",
+    maxRequestsPerDay: 50,
+    attribution: "site de carreiras da empresa (Workday)",
+    terms: "sem API pública documentada: confira os termos antes de usar",
+  },
 };
 
 /** Buscas por palavra-chave (Himalayas). As outras fontes trazem tudo, e o filtro de cargo decide. */
@@ -77,8 +122,14 @@ export const DISCOVERY_QUERIES: readonly string[] = [
 export interface AtsBoard {
   company: string;
   ats: AtsKind;
-  /** Nome do board: boards.greenhouse.io/<token>, jobs.lever.co/<token>, jobs.ashbyhq.com/<token>. */
+  /**
+   * Nome do board: boards.greenhouse.io/<token>, jobs.lever.co/<token>, jobs.ashbyhq.com/<token>,
+   * jobs.smartrecruiters.com/<token>, apply.workable.com/<token>, <token>.bamboohr.com.
+   * Workday: o tenant (<token>.wd<N>.myworkdayjobs.com).
+   */
   token: string;
+  /** Só Workday: número do data center (wd5 → 5) e nome do site de carreiras. */
+  workday?: { dc: number; site: string; searchText?: string };
 }
 
 /**
@@ -93,6 +144,9 @@ export const ATS_BOARDS: AtsBoard[] = [
   { company: "Grafana Labs", ats: "greenhouse", token: "grafanalabs" },
   { company: "Cloudflare", ats: "greenhouse", token: "cloudflare" },
   { company: "Wiz", ats: "greenhouse", token: "wizinc" },
+  // Redes de talento LATAM que publicam no Ashby (conferir com `pnpm career boards`).
+  { company: "The Global Talent Co.", ats: "ashby", token: "the-global-talent-co" },
+  { company: "Pragmatike", ats: "ashby", token: "pragmatike" },
 ];
 
 export const DISCOVERY_USER_AGENT = "career-ai-agent/0.1 (+https://github.com/wesleyzilva/carrer-AI-agent)";
