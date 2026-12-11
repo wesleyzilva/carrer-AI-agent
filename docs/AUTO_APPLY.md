@@ -31,7 +31,7 @@ Cada adaptador começa em `DRY_RUN`, sobe para `ASSISTED` após validação manu
 
 1. **Elegibilidade**: vaga com `decision = AUTO_APPLY` (>=85) ou aprovada manualmente em REVIEW.
 2. **Pré-checagem** (determinística): hash de candidatura, empresa (cooldown), URL, vaga ainda aberta, limite diário e janela de horário.
-3. **Persona + currículo**: persona escolhida por regra; versão de CV da persona; idioma da vaga.
+3. **Persona + currículo**: persona escolhida por regra; versão de CV da persona, sempre um Harvard Resume do portfolio (`WesleySilva_*_<LANG>.pdf`); idioma da vaga.
 4. **Abrir o formulário** (Playwright, sessão persistente, comportamento humano).
 5. **Extrair campos**: pela árvore de acessibilidade (label, tipo, opções, obrigatório).
 6. **Resolver cada campo** (ver abaixo).
