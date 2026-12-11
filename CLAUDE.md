@@ -6,7 +6,7 @@ Plataforma local-first para descobrir, avaliar e automatizar candidaturas alinha
 
 ## Estado atual
 
-Fases 0–2.5 prontas: monorepo pnpm, `@career/config`, `@career/core` (determinístico, testado), `@career/db` (SQLite+Drizzle), `@career/llm` (Ollama + guard), CLI `pnpm career`. `@career/browser` pronto: sessão persistente, login/signup/profile-sync nos 4 sites, timeline de bloqueios (`docs/BROWSER.md`). Guardrails prontos (`docs/GUARDRAILS.md`). `@career/discovery` pronto: descoberta por API pública (Himalayas, Remotive, Remote OK, Greenhouse, Lever, Ashby), `discover`, `boards`, `digest` e job diário no Windows (`docs/DISCOVERY.md`). Pendente: alertas por e-mail, LanceDB, dashboard, auto-apply.
+Fases 0–2.5 prontas: monorepo pnpm, `@career/config`, `@career/core` (determinístico, testado), `@career/db` (SQLite+Drizzle), `@career/llm` (Ollama + guard), CLI `pnpm career`. `@career/browser` pronto: sessão persistente, login/signup/profile-sync nos 4 sites, timeline de bloqueios (`docs/BROWSER.md`). Guardrails prontos (`docs/GUARDRAILS.md`). `@career/discovery` pronto: descoberta por API pública (Himalayas, Remotive, Remote OK, Greenhouse, Lever, Ashby), `discover`, `boards`, `digest` e job diário no Windows (`docs/DISCOVERY.md`). `pnpm career fill <id>` preenche formulários de Greenhouse, Lever e Ashby só em DRY_RUN, sem enviar (`docs/AUTO_APPLY.md`). Pendente: alertas por e-mail, LanceDB, dashboard, ASSISTED/AUTO nos ATS.
 
 Convenções de código: funções puras no core; pesos só em `config/scoring.ts`; todo texto de IA passa por `guardGeneratedText`; nunca gravar dados pessoais (telefone, e-mail) no repositório, só em `.env` (`PROFILE_*`); testes Vitest ao lado do código (`*.test.ts`); `pnpm typecheck && pnpm test` antes de encerrar.
 

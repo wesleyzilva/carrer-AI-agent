@@ -93,3 +93,15 @@ export const SOURCES: SourceConfig[] = [
 
 /** Limite global somado entre todas as fontes (candidaturas/dia). */
 export const GLOBAL_LIMITS = { maxPerDay: 10 } as const;
+
+/**
+ * Formulários de candidatura em ATS (Greenhouse, Lever, Ashby), preenchidos pelo `@career/browser`.
+ * Fase 1: só DRY_RUN (preenche e tira screenshot; não existe caminho de envio). Suba para ASSISTED
+ * só depois de validar o DRY_RUN em vagas reais (docs/AUTO_APPLY.md).
+ */
+export type AtsFormSite = "greenhouse" | "lever" | "ashby";
+export const ATS_FORM_MODE: Record<AtsFormSite, ApplyMode> = {
+  greenhouse: "DRY_RUN",
+  lever: "DRY_RUN",
+  ashby: "DRY_RUN",
+};

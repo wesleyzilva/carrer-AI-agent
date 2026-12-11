@@ -1,10 +1,10 @@
 #!/usr/bin/env tsx
 import { Command } from "commander";
 import { readFileSync } from "node:fs";
-import { canSubmit, checkJob, compensationRates, enrichJob, publicDecision, type RawJob } from "@career/core";
+import { canSubmit, checkAnswers, checkJob, compensationRates, enrichJob, publicDecision, type RawJob } from "@career/core";
 import { atsBody, atsUrl, checkBoards, discover, makeFetchJson } from "@career/discovery";
 import { makeRepos, openDb, type Job, type JobStatus } from "@career/db";
-import { AnswerEngine, checkOllama, generateCoverLetter } from "@career/llm";
+import { AnswerEngine, checkOllama, generateCoverLetter, type JobContext } from "@career/llm";
 import { log } from "@career/logger";
 import {
   ATS_BOARDS,
@@ -20,9 +20,10 @@ import {
   type AtsBoard,
   type AtsKind,
   type DiscoverySourceId,
+  type PersonaId,
   type SiteId,
 } from "@career/config";
-import { loginAction, profileSyncAction, signupAction } from "@career/browser";
+import { fillFormAction, loginAction, profileSyncAction, signupAction } from "@career/browser";
 import { printGuard, printJob, printTable } from "./format.js";
 
 // Carrega .env da raiz sem dependência externa.
@@ -210,6 +211,54 @@ program
     r.logEvent("application.recorded", { mode: o.mode }, { jobId: j.id });
     log.info({ action: "application.recorded", company: j.companyName, role: j.title, persona: j.persona, score: j.score });
     console.log(`candidatura #${app.id} registrada (${o.mode})`);
+  });
+
+program
+  .command("fill <id>")
+  .description("Abre o formulário da vaga (Greenhouse, Lever, Ashby), preenche com perfil, banco de respostas e IA, e tira screenshot. NÃO envia (fase 1: só DRY_RUN)")
+  .option("--reviewed", "você conferiu os pontos em revisão dos guardrails")
+  .option("--headless", "sem janela (use no Codespaces)")
+  .option("--no-llm", "não usa o Ollama: texto livre vira pendência para você")
+  .action(async (id: string, o: { reviewed?: boolean; headless?: boolean; llm?: boolean }) => {
+    const r = repos();
+    const j = r.getJob(Number(id));
+    if (!j) { console.error("vaga não encontrada"); process.exitCode = 1; return; }
+    const can = r.canApply(j);
+    if (!can.ok) { console.error(`bloqueado: ${can.reason}`); process.exitCode = 1; return; }
+    const guard = checkJob(guardInput(j), policy(), r.applicationHistory());
+    printGuard(guard);
+    if (guard.status === "block") { console.error("bloqueado pelos guardrails"); process.exitCode = 1; return; }
+    if (guard.status === "review" && !o.reviewed) { console.error("confira os pontos acima e repita com --reviewed"); process.exitCode = 1; return; }
+
+    const lang = j.language === "pt" ? "pt" : "en";
+    const engine = new AnswerEngine(r, { allowLlm: o.llm !== false });
+    const ctx: JobContext = { jobId: j.id, title: j.title, company: j.companyName, description: j.description ?? undefined, language: lang, persona: j.persona as PersonaId };
+    const report = await fillFormAction(r, { id: j.id, url: j.url }, {
+      resolve: (q) => engine.resolve(q, ctx),
+      check: (answers) => checkAnswers(answers, policy(), { engagement: guard.engagement }).map((v) => ({ field: v.field, detail: v.detail })),
+      cvPath: process.env[lang === "pt" ? "CV_PDF_PT" : "CV_PDF_EN"],
+      headless: o.headless,
+    });
+
+    console.log(`\n${report.site} · ${report.mode} · run #${report.runId} · ${report.url}`);
+    if (report.outcome === "BLOCKED") {
+      console.log(`BLOQUEADO (${report.blockReason}). Veja: pnpm career timeline ${report.runId}`);
+      process.exitCode = 2;
+      return;
+    }
+    printTable((report.plan?.fields ?? []).map((p) => ({
+      campo: p.field.label.slice(0, 48),
+      tipo: p.field.kind,
+      obrig: p.field.required ? "sim" : "",
+      acao: p.action,
+      resolvido_por: p.resolver,
+      conf: p.confidence ? p.confidence.toFixed(2) : "",
+      nota: (p.reason ?? (p.needsReview ? "revisar" : "")).slice(0, 40),
+    })));
+    console.log(`\n${report.outcome}: ${report.fill?.filled ?? 0} preenchidos, ${report.plan?.pending.length ?? 0} obrigatórios pendentes, ${report.plan?.toReview.length ?? 0} para revisar, ${report.fill?.failed.length ?? 0} falhas.`);
+    for (const failure of report.fill?.failed ?? []) console.log(`  falha: ${failure}`);
+    if (report.screenshot) console.log(`screenshot: ${report.screenshot}`);
+    console.log("Nada foi enviado. Enviar fica com você.");
   });
 
 // ---------- Navegador: login / signup / profile-sync ----------

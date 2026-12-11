@@ -44,6 +44,11 @@ export class Recorder {
     log.error({ action: "run.error", site: this.site, op: this.action, runId: this.runId, step, error: msg });
   }
 
+  /** Screenshot de evidência (ex.: formulário preenchido antes de qualquer envio). */
+  evidence(page: Page, label: string): Promise<string | undefined> {
+    return this.shot(page, label);
+  }
+
   finish(outcome: RunOutcome, extra: { blockReason?: BlockReason | undefined; error?: string | undefined; summary?: Record<string, unknown> | undefined } = {}) {
     if (this.finished) return;
     this.finished = true;

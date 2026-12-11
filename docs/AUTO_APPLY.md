@@ -96,3 +96,30 @@ Motor de resolução e persistência são compartilhados; cada adaptador cuida s
 3. >= 80% dos campos de uma vaga típica resolvidos sem IA após popular o banco de respostas.
 4. Todo campo gerado por IA marcado `needs_review` e rastreável.
 5. Logs JSON com os campos do projeto e métricas por site.
+
+## Formulários de ATS (fase 1: Greenhouse, Lever, Ashby; só DRY_RUN)
+
+Código em `packages/browser/src/apply/`. Comando:
+
+```bash
+pnpm career fill <id>                 # abre o formulário da vaga, preenche e tira screenshot; NÃO envia
+pnpm career fill <id> --headless      # sem janela (Codespaces)
+pnpm career fill <id> --no-llm        # sem Ollama: texto livre vira pendência
+pnpm career fill <id> --reviewed      # vaga com guardrail "review" que você já conferiu
+```
+
+Pré-requisitos: `pnpm browsers:install` (Chromium) e, para anexar o CV, `CV_PDF_EN` e `CV_PDF_PT` no `.env` (Harvard Resume do portfolio). No Linux/Codespaces: `pnpm exec playwright install --with-deps chromium`.
+
+Como funciona:
+
+1. A vaga precisa estar salva (`discover`) e passar em `canApply` e nos guardrails da vaga.
+2. O endereço do formulário sai do endereço da vaga (Greenhouse: a própria página; Lever: `/apply`; Ashby: `/application`; padrões a validar em vagas reais).
+3. `extractFields` lê os campos **pelo rótulo** (label, aria-label, legend), nunca por seletor fixo do site. Nenhum campo reconhecido → `BLOCKED(selector_missing)`.
+4. `planFill` (função pura) resolve cada campo pelo `AnswerEngine`: perfil → banco → opções → Ollama → humano. Só o CV é anexado; outro anexo e listas pesquisáveis (combobox) ficam com você.
+5. As respostas passam por `checkAnswers`: demográficas, autorização de trabalho, salário e declarações que violarem **não são preenchidas**.
+6. `fillPlan` preenche com digitação e cliques humanos (texto acima de 300 caracteres é colado), tira screenshot e grava a timeline (`pnpm career timeline <run>`).
+7. Resultado: `READY` (tudo resolvido com confiança) ou `REVIEW` (há pendências obrigatórias, texto de IA ou falhas). **Nada é enviado: não existe caminho de envio neste módulo.** ASSISTED e AUTO ficam para depois de validar o DRY_RUN em vagas reais (`ATS_FORM_MODE` em `config/sources.ts`).
+
+Fica com você, como em `HUMAN_ONLY_ACTIONS`: Enviar, criar conta, aceitar termos, captcha e declarações.
+
+Ainda não coberto: Workable, SmartRecruiters, Lever/Ashby com perguntas em listas pesquisáveis, Workday (conta por empresa) e as redes de talento.

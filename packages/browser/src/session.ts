@@ -1,7 +1,7 @@
 import { chromium, type BrowserContext } from "playwright";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
-import type { SiteId } from "@career/config";
+import type { AtsFormSite, SiteId } from "@career/config";
 
 const UA_POOL = [
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
@@ -19,7 +19,7 @@ export interface SessionOptions {
  * Um perfil persistente de navegador por site (cookies, localStorage, sessão).
  * Primeiro login pode ser manual (headless=false); depois o agente reutiliza.
  */
-export async function openSession(site: SiteId, opts: SessionOptions = {}): Promise<BrowserContext> {
+export async function openSession(site: SiteId | AtsFormSite, opts: SessionOptions = {}): Promise<BrowserContext> {
   const base = opts.profileDir ?? process.env["BROWSER_PROFILE_DIR"] ?? "./data/browser-profile";
   const dir = resolve(process.cwd(), base, site);
   mkdirSync(dir, { recursive: true });
