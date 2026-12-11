@@ -144,6 +144,8 @@ export const ATS_BOARDS: AtsBoard[] = [
   { company: "Grafana Labs", ats: "greenhouse", token: "grafanalabs" },
   { company: "Cloudflare", ats: "greenhouse", token: "cloudflare" },
   { company: "Wiz", ats: "greenhouse", token: "wizinc" },
+  // Workday (só com --source workday): conferido ao vivo em 11/12/2026. A listagem traz só as 20 mais novas, então filtra por texto.
+  { company: "Salesforce", ats: "workday", token: "salesforce", workday: { dc: 12, site: "External_Career_Site", searchText: "program manager" } },
   // Redes de talento LATAM que publicam no Ashby (conferir com `pnpm career boards`).
   { company: "The Global Talent Co.", ats: "ashby", token: "the-global-talent-co" },
   { company: "Pragmatike", ats: "ashby", token: "pragmatike" },

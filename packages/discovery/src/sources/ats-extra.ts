@@ -16,7 +16,7 @@ interface SmartRecruitersPosting {
   releasedDate?: string;
   company?: { name?: string };
   typeOfEmployment?: { label?: string };
-  location?: { city?: string; region?: string; country?: string; remote?: boolean; hybrid?: boolean };
+  location?: { city?: string; region?: string; country?: string; remote?: boolean; hybrid?: boolean; fullLocation?: string };
 }
 
 export function normalizeSmartRecruiters(json: unknown, board: AtsBoard): DiscoveredJob[] {
@@ -24,7 +24,7 @@ export function normalizeSmartRecruiters(json: unknown, board: AtsBoard): Discov
   return postings.flatMap((posting): DiscoveredJob[] => {
     if (!posting.name || !posting.id) return [];
     const loc = posting.location;
-    const place = [loc?.city, loc?.region, loc?.country?.toUpperCase()].filter(Boolean).join(", ");
+    const place = loc?.fullLocation || [loc?.city, loc?.region, loc?.country?.toUpperCase()].filter(Boolean).join(", ");
     const employmentType = posting.typeOfEmployment?.label;
     const workplace = loc?.remote ? "remote" : loc?.hybrid ? "hybrid" : undefined;
     return [
@@ -121,6 +121,30 @@ interface WorkdayPosting {
   externalPath?: string;
   locationsText?: string;
   postedOn?: string;
+  remoteType?: string;
+}
+
+/** "Posted Today", "Posted Yesterday", "Posted 5 Days Ago", "Posted 30+ Days Ago" → data ISO (dia). */
+export function parseWorkdayPostedOn(text: string | undefined, now: Date = new Date()): string | undefined {
+  const t = (text ?? "").toLowerCase();
+  let days: number | null = null;
+  if (/today/.test(t)) days = 0;
+  else if (/yesterday/.test(t)) days = 1;
+  else {
+    const match = /(\d+)\+?\s*days?/.exec(t);
+    if (match) days = Number(match[1]);
+  }
+  if (days === null) return undefined;
+  return new Date(now.getTime() - days * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** remoteType do Workday: Remote, Flex/Hybrid, On-site. */
+function workdayWorkModel(raw: string | undefined): string | undefined {
+  const t = (raw ?? "").toLowerCase();
+  if (/remote/.test(t)) return "remote";
+  if (/flex|hybrid/.test(t)) return "hybrid";
+  if (/on-?site/.test(t)) return "onsite";
+  return undefined;
 }
 
 export function normalizeWorkday(json: unknown, board: AtsBoard): DiscoveredJob[] {
@@ -136,11 +160,12 @@ export function normalizeWorkday(json: unknown, board: AtsBoard): DiscoveredJob[
         company: board.company,
         url: `https://${board.token}.wd${w.dc}.myworkdayjobs.com/${encodeURIComponent(w.site)}${posting.externalPath}`,
         location: location || undefined,
+        workModelHint: workdayWorkModel(posting.remoteType),
         eligibleFromBrazil: isOpenToBrazil(location ?? "") ? true : undefined,
         // A listagem do Workday não traz o texto da vaga: o guardrail relê depois, com a descrição vazia.
         description: "",
         source: "workday",
-        postedAt: posting.postedOn,
+        postedAt: parseWorkdayPostedOn(posting.postedOn),
       },
     ];
   });

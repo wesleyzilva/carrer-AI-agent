@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadPrivatePolicy, type AtsBoard } from "@career/config";
 import { checkJob } from "@career/core";
 import {
@@ -18,6 +18,8 @@ import {
   atsBody,
   atsUrl,
   checkBoards,
+  makeFetchJson,
+  parseWorkdayPostedOn,
   describeShape,
   planRequests,
 } from "./index.js";
@@ -340,5 +342,48 @@ describe("ATS adicionais", () => {
     expect(checks[1]?.note).toBeUndefined();
     expect(describeShape([1, 2])).toBe("lista com 2 item(ns)");
     expect(describeShape(null)).toBe("tipo null");
+  });
+
+  it("Workday: converte 'Posted N Days Ago' em data e lê remoteType", () => {
+    const now = new Date("2026-12-11T12:00:00Z");
+    expect(parseWorkdayPostedOn("Posted Today", now)).toBe("2026-12-11");
+    expect(parseWorkdayPostedOn("Posted Yesterday", now)).toBe("2026-12-10");
+    expect(parseWorkdayPostedOn("Posted 5 Days Ago", now)).toBe("2026-12-06");
+    expect(parseWorkdayPostedOn("Posted 30+ Days Ago", now)).toBe("2026-11-11");
+    expect(parseWorkdayPostedOn("algo estranho", now)).toBeUndefined();
+    const board: AtsBoard = { company: "Acme", ats: "workday", token: "acme", workday: { dc: 5, site: "External" } };
+    const jobs = normalizeWorkday({ jobPostings: [{ title: "Program Manager", externalPath: "/job/x_R1", remoteType: "Flex", postedOn: "Posted Today" }] }, board);
+    expect(jobs[0]?.workModelHint).toBe("hybrid");
+    expect(jobs[0]?.postedAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it("SmartRecruiters: usa fullLocation quando a API traz", () => {
+    const board: AtsBoard = { company: "Acme", ats: "smartrecruiters", token: "acme" };
+    const jobs = normalizeSmartRecruiters({ content: [{ id: "1", name: "Engineering Manager", location: { city: "Poland", region: "Remote", country: "pl", remote: true, fullLocation: "Poland, Remote, Poland" } }] }, board);
+    expect(jobs[0]?.location).toBe("Poland, Remote, Poland · Remote");
+  });
+});
+
+describe("makeFetchJson", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("tenta de novo em 429 e devolve o JSON quando passa", async () => {
+    const spy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response("", { status: 429, headers: { "retry-after": "0" } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ok: 1 }), { status: 200 }));
+    const json = await makeFetchJson({ retryDelaysMs: [0, 0] })("https://example.test/x");
+    expect(json).toEqual({ ok: 1 });
+    expect(spy).toHaveBeenCalledTimes(2);
+  });
+
+  it("desiste depois das tentativas e não repete erro que não é temporário", async () => {
+    const always429 = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response("", { status: 429 }));
+    await expect(makeFetchJson({ retryDelaysMs: [0, 0] })("https://example.test/x")).rejects.toThrow("HTTP 429");
+    expect(always429).toHaveBeenCalledTimes(3);
+    always429.mockReset();
+    const notFound = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response("", { status: 404 }));
+    await expect(makeFetchJson({ retryDelaysMs: [0, 0] })("https://example.test/x")).rejects.toThrow("HTTP 404");
+    expect(notFound).toHaveBeenCalledTimes(1);
   });
 });

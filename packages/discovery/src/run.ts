@@ -138,20 +138,32 @@ export async function checkBoards(boards: readonly AtsBoard[], fetchJson: FetchJ
   return checks;
 }
 
-/** GET (ou POST, se houver corpo) de JSON com User-Agent identificado e tempo limite. */
-export function makeFetchJson(opts: { userAgent?: string; timeoutMs?: number } = {}): FetchJson {
+/** Respostas que valem uma nova tentativa: limite de requisições e erros temporários do servidor. */
+const RETRYABLE = new Set([429, 502, 503, 504]);
+
+/**
+ * GET (ou POST, se houver corpo) de JSON com User-Agent identificado e tempo limite.
+ * Em 429/502/503/504 espera e tenta de novo (respeita Retry-After, até 30 s); depois das tentativas, falha com `HTTP <status>`.
+ */
+export function makeFetchJson(opts: { userAgent?: string; timeoutMs?: number; retryDelaysMs?: readonly number[] } = {}): FetchJson {
+  const delays = opts.retryDelaysMs ?? [3_000, 8_000, 20_000];
   return async (url: string, init?: { body?: string }) => {
-    const response = await fetch(url, {
-      method: init?.body === undefined ? "GET" : "POST",
-      headers: {
-        "User-Agent": opts.userAgent ?? DISCOVERY_USER_AGENT,
-        Accept: "application/json",
-        ...(init?.body === undefined ? {} : { "Content-Type": "application/json" }),
-      },
-      ...(init?.body === undefined ? {} : { body: init.body }),
-      signal: AbortSignal.timeout(opts.timeoutMs ?? 30_000),
-    });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    return response.json() as Promise<unknown>;
+    for (let attempt = 0; ; attempt += 1) {
+      const response = await fetch(url, {
+        method: init?.body === undefined ? "GET" : "POST",
+        headers: {
+          "User-Agent": opts.userAgent ?? DISCOVERY_USER_AGENT,
+          Accept: "application/json",
+          ...(init?.body === undefined ? {} : { "Content-Type": "application/json" }),
+        },
+        ...(init?.body === undefined ? {} : { body: init.body }),
+        signal: AbortSignal.timeout(opts.timeoutMs ?? 30_000),
+      });
+      if (response.ok) return response.json() as Promise<unknown>;
+      const wait = delays[attempt];
+      if (!RETRYABLE.has(response.status) || wait === undefined) throw new Error(`HTTP ${response.status}`);
+      const retryAfter = Number(response.headers.get("retry-after"));
+      await sleep(Number.isFinite(retryAfter) && retryAfter > 0 ? Math.min(retryAfter * 1000, 30_000) : wait);
+    }
   };
 }
