@@ -39,7 +39,7 @@ Cada fase só começa após consulta ao Context7 das libs envolvidas.
 - ✅ Ollama: cover letter e respostas livres com persona, idioma da vaga, cache por `input_hash`, guard anti-alucinação.
 - ✅ Motor de respostas rules-first (perfil → banco → opções → Ollama → humano).
 - ⬜ LanceDB: similaridade aproximada no banco de respostas (`nomic-embed-text`).
-- ⬜ CV adaptado por persona e simulação de entrevista.
+- ⬜ CV adaptado por persona, sempre no formato Harvard Resume do portfolio, e simulação de entrevista.
 
 ## Fase 5: Dashboard
 - Next.js 15: KPIs, funil, vagas, empresas, tendências, entrevistas.

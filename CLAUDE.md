@@ -90,6 +90,19 @@ Detalhes em `docs/GUARDRAILS.md`. Os guardrails vencem o score: `block` nunca re
 4. Agile Leader: Scrum, SAFe, PI Planning, delivery
 5. Technical Product Owner: produto, discovery, roadmaps
 
+## CV: Harvard Resume
+
+Harvard Resume é o formato de todo CV, sem exceção: o que vai na candidatura, a versão por persona e qualquer CV adaptado ou gerado.
+
+- **Fonte:** os PDFs do portfolio, gerados por `scripts/cv/build_cvs.py` (github.com/wesleyzilva/portfolio) a partir de `scripts/cv/content/<lang>.json`.
+- **Arquivos:** `WesleySilva_TPM_AIengineer_<LANG>.pdf` e `WesleySilva_ITCoordinator_<LANG>.pdf`, no idioma da vaga (EN ou PT).
+- **Modelo:**
+  - nome e contato no topo, depois Summary, Professional Experience, Projects, Education e Skills;
+  - bullets XYZ (o resultado, a medida, como foi feito);
+  - uma coluna, 2 páginas, texto real;
+  - QR code do portfolio no canto da página 1.
+- **CV adaptado:** muda só o conteúdo (resumo, ordem e escolha dos bullets), dentro desse modelo e com os mesmos fatos do LinkedIn. A IA não inventa número, cargo ou ferramenta.
+
 ## Política de IA
 
 Regras primeiro, IA só quando necessário. Ordem de economia: regras → cache → busca local → embeddings locais → Ollama → APIs externas.
