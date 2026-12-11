@@ -101,6 +101,18 @@ export interface BoardCheck {
   total: number;
   target: number;
   error: string | null;
+  /** Aviso sem erro: a API respondeu mas nenhuma vaga foi lida (formato diferente do esperado, ou board vazio). */
+  note?: string | undefined;
+}
+
+/** Descreve a forma da resposta (chaves de topo ou tamanho da lista) para achar formato inesperado. */
+export function describeShape(json: unknown): string {
+  if (Array.isArray(json)) return `lista com ${json.length} item(ns)`;
+  if (json && typeof json === "object") {
+    const keys = Object.keys(json as Record<string, unknown>);
+    return keys.length ? `chaves: ${keys.slice(0, 8).join(", ")}${keys.length > 8 ? "…" : ""}` : "objeto vazio";
+  }
+  return `tipo ${json === null ? "null" : typeof json}`;
 }
 
 /** Confere cada board de ATS: quantas vagas tem e quantas são do cargo-alvo. */
@@ -109,8 +121,15 @@ export async function checkBoards(boards: readonly AtsBoard[], fetchJson: FetchJ
   for (const [index, board] of boards.entries()) {
     try {
       const body = atsBody(board);
-      const jobs = normalize({ source: board.ats, url: atsUrl(board), board }, await fetchJson(atsUrl(board), body === undefined ? undefined : { body }));
-      checks.push({ board, total: jobs.length, target: jobs.filter((job) => isTargetRole(job.title)).length, error: null });
+      const json = await fetchJson(atsUrl(board), body === undefined ? undefined : { body });
+      const jobs = normalize({ source: board.ats, url: atsUrl(board), board }, json);
+      checks.push({
+        board,
+        total: jobs.length,
+        target: jobs.filter((job) => isTargetRole(job.title)).length,
+        error: null,
+        note: jobs.length === 0 ? `0 vagas lidas (${describeShape(json)}); confira o formato com --raw` : undefined,
+      });
     } catch (error) {
       checks.push({ board, total: 0, target: 0, error: error instanceof Error ? error.message : String(error) });
     }

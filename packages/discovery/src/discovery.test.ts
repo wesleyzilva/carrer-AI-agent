@@ -17,6 +17,8 @@ import {
   normalizeWorkday,
   atsBody,
   atsUrl,
+  checkBoards,
+  describeShape,
   planRequests,
 } from "./index.js";
 
@@ -320,5 +322,23 @@ describe("ATS adicionais", () => {
     }
     expect(SOURCE_REGISTRY.filter((e) => e.group === "network").every((e) => e.status === "network")).toBe(true);
     expect(new Set(SOURCE_REGISTRY.map((e) => e.id)).size).toBe(SOURCE_REGISTRY.length);
+  });
+
+  it("boards avisa quando a API responde mas nenhuma vaga e lida", async () => {
+    const boards: AtsBoard[] = [
+      { company: "Acme", ats: "workable", token: "acme" },
+      { company: "Beta", ats: "workable", token: "beta" },
+    ];
+    const answers: Record<string, unknown> = {
+      [atsUrl(boards[0]!)]: { name: "Acme", positions: [{ title: "Program Manager" }] }, // formato diferente do esperado
+      [atsUrl(boards[1]!)]: { jobs: [{ title: "Program Manager", url: "https://apply.workable.com/j/1" }] },
+    };
+    const checks = await checkBoards(boards, async (url) => answers[url], 0);
+    expect(checks[0]?.total).toBe(0);
+    expect(checks[0]?.note).toContain("chaves: name, positions");
+    expect(checks[1]?.total).toBe(1);
+    expect(checks[1]?.note).toBeUndefined();
+    expect(describeShape([1, 2])).toBe("lista com 2 item(ns)");
+    expect(describeShape(null)).toBe("tipo null");
   });
 });

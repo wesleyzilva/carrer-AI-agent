@@ -388,7 +388,7 @@ program
       boards = [{ company: o.company ?? o.token, ats: o.ats as AtsKind, token: o.token, ...(workday ? { workday } : {}) }];
     }
     const checks = await checkBoards(boards, fetchJson);
-    printTable(checks.map((c) => ({ empresa: c.board.company, ats: c.board.ats, board: c.board.token, vagas: c.total, alvo: c.target, status: c.error ?? "ok" })));
+    printTable(checks.map((c) => ({ empresa: c.board.company, ats: c.board.ats, board: c.board.token, vagas: c.total, alvo: c.target, status: c.error ?? c.note ?? "ok" })));
     if (o.raw) {
       for (const board of boards) {
         try {
