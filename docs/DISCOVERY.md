@@ -36,6 +36,8 @@ pnpm career discover --source himalayas,ats --dry-run
 pnpm career sources                        # registro de fontes: api, manual, rede de talento, fora
 pnpm career sources --status network       # só as redes de talento
 pnpm career boards                         # confere os boards de carreira
+pnpm career boards --ats workable --token <token> --raw             # teste avulso de um board novo (--raw mostra a resposta crua)
+pnpm career boards --ats workday --token <tenant> --dc 5 --site <site> --raw
 pnpm career digest                         # resumo das vagas do dia (nota, guardrails, salário, fonte)
 pnpm career digest --days 7 --limit 40
 ```

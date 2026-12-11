@@ -2,7 +2,7 @@
 import { Command } from "commander";
 import { readFileSync } from "node:fs";
 import { canSubmit, checkJob, compensationRates, enrichJob, publicDecision, type RawJob } from "@career/core";
-import { checkBoards, discover, makeFetchJson } from "@career/discovery";
+import { atsBody, atsUrl, checkBoards, discover, makeFetchJson } from "@career/discovery";
 import { makeRepos, openDb, type Job, type JobStatus } from "@career/db";
 import { AnswerEngine, checkOllama, generateCoverLetter } from "@career/llm";
 import { log } from "@career/logger";
@@ -17,6 +17,8 @@ import {
   SOURCES,
   loadPrivatePolicy,
   type ApplyMode,
+  type AtsBoard,
+  type AtsKind,
   type DiscoverySourceId,
   type SiteId,
 } from "@career/config";
@@ -369,9 +371,35 @@ program
 program
   .command("boards")
   .description("Confere os boards de carreira (ATS_BOARDS): vagas abertas e vagas do cargo-alvo em cada um")
-  .action(async () => {
-    const checks = await checkBoards(ATS_BOARDS, makeFetchJson());
+  .option("--ats <ats>", "teste avulso de um board fora do ATS_BOARDS: greenhouse, lever, ashby, smartrecruiters, workable, bamboohr ou workday")
+  .option("--token <token>", "token do board (final do endereço de carreiras; no Workday, o tenant)")
+  .option("--company <nome>", "nome da empresa (padrão: o token)")
+  .option("--dc <n>", "só Workday: número do data center (wd5 → 5)")
+  .option("--site <site>", "só Workday: nome do site de carreiras")
+  .option("--raw", "mostra o começo da resposta crua da API (para conferir o formato)")
+  .action(async (o: { ats?: string; token?: string; company?: string; dc?: string; site?: string; raw?: boolean }) => {
+    const fetchJson = makeFetchJson();
+    let boards: AtsBoard[] = ATS_BOARDS;
+    if (o.ats || o.token) {
+      if (!o.ats || !o.token) throw new Error("use --ats e --token juntos");
+      if (!(o.ats in DISCOVERY_SOURCES) || ["himalayas", "remotive", "remoteok"].includes(o.ats)) throw new Error(`ats inválido: ${o.ats}`);
+      const workday = o.ats === "workday" ? { dc: Number(o.dc), site: o.site ?? "" } : undefined;
+      if (workday && (!Number.isInteger(workday.dc) || !workday.site)) throw new Error("Workday precisa de --dc e --site");
+      boards = [{ company: o.company ?? o.token, ats: o.ats as AtsKind, token: o.token, ...(workday ? { workday } : {}) }];
+    }
+    const checks = await checkBoards(boards, fetchJson);
     printTable(checks.map((c) => ({ empresa: c.board.company, ats: c.board.ats, board: c.board.token, vagas: c.total, alvo: c.target, status: c.error ?? "ok" })));
+    if (o.raw) {
+      for (const board of boards) {
+        try {
+          const body = atsBody(board);
+          const json = await fetchJson(atsUrl(board), body === undefined ? undefined : { body });
+          console.log(`\n[${board.ats}/${board.token}] ${atsUrl(board)}\n${JSON.stringify(json).slice(0, 900)}`);
+        } catch (error) {
+          console.log(`\n[${board.ats}/${board.token}] erro: ${error instanceof Error ? error.message : String(error)}`);
+        }
+      }
+    }
   });
 
 program
