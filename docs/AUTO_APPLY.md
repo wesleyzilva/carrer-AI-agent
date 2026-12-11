@@ -120,6 +120,15 @@ Como funciona:
 6. `fillPlan` preenche com digitação e cliques humanos (texto acima de 300 caracteres é colado), tira screenshot e grava a timeline (`pnpm career timeline <run>`).
 7. Resultado: `READY` (tudo resolvido com confiança) ou `REVIEW` (há pendências obrigatórias, texto de IA ou falhas). **Nada é enviado: não existe caminho de envio neste módulo.** ASSISTED e AUTO ficam para depois de validar o DRY_RUN em vagas reais (`ATS_FORM_MODE` em `config/sources.ts`).
 
+### Identificar, responder, anotar e reutilizar
+
+1. **Identificar:** o `fill` lê todos os campos antes de responder qualquer um e grava o inventário em `data/forms/run<N>.json` (fora do git; sem a resposta de campos do perfil).
+2. **Responder:** o que o perfil, o banco ou as opções resolvem é preenchido. O resto fica pendente.
+3. **Anotar:** `pnpm career teach <run>` pergunta, no terminal, só o que faltou (obrigatórios sem resposta e textos da IA para aprovar). Em campo com opções, responda pelo número. A resposta passa por `checkAnswers` e vai para o banco como `approved`.
+4. **Reutilizar:** na próxima vaga (ou ao repetir o `fill`), a mesma pergunta sai do banco, sem IA. Pergunta específica da vaga ("por que aqui?", carta) é guardada **por empresa** e não vale em outra (`questionKey`).
+
+Não entram no `teach`: anexos além do CV, listas pesquisáveis, consentimentos, e o que os guardrails barraram (demográficos e autorização de trabalho: configure `GUARD_EEO_ANSWER` e `GUARD_WORK_AUTHORIZATION` no `.env`).
+
 Fica com você, como em `HUMAN_ONLY_ACTIONS`: Enviar, criar conta, aceitar termos, captcha e declarações.
 
 Ainda não coberto: Workable, SmartRecruiters, Lever/Ashby com perguntas em listas pesquisáveis, Workday (conta por empresa) e as redes de talento.

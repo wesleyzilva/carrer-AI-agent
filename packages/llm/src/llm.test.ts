@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { openDb, makeRepos } from "@career/db";
-import { AnswerEngine } from "./answerEngine.js";
+import { AnswerEngine, questionKey } from "./answerEngine.js";
 import { guardGeneratedText } from "./guard.js";
 
 describe("guardGeneratedText", () => {
@@ -53,9 +53,28 @@ describe("AnswerEngine (sem IA)", () => {
     const q = "Why do you want to work here?";
     const first = await engine.resolve({ label: q, type: "textarea" }, ctx);
     expect(first.resolver).toBe("human");
-    engine.approveHuman(q, "Because of the payments mission.", "en");
+    engine.approveHuman(q, "Because of the payments mission.", "en", "Stripe");
     const second = await engine.resolve({ label: q, type: "textarea" }, ctx);
     expect(second.resolver).toBe("bank");
     expect(second.needsReview).toBe(false);
+  });
+
+  it("pergunta específica da vaga não vale para outra empresa; pergunta geral vale", async () => {
+    const q = "Why do you want to work here?";
+    const adyen = { title: "TPM", company: "Adyen", language: "en" as const };
+    const other = await engine.resolve({ label: q, type: "textarea" }, adyen);
+    expect(other.resolver).toBe("human"); // a resposta aprovada para a Stripe não vaza para a Adyen
+
+    const general = "Do you have experience with Scrum?";
+    engine.approveHuman(general, "Yes, 10+ years leading Scrum teams.", "en");
+    const reused = await engine.resolve({ label: general, type: "textarea" }, adyen);
+    expect(reused.resolver).toBe("bank");
+    expect(reused.needsReview).toBe(false);
+  });
+
+  it("questionKey: geral é igual entre empresas, específica muda por empresa", () => {
+    expect(questionKey("do you use scrum", "A")).toBe(questionKey("do you use scrum", "B"));
+    expect(questionKey("why do you want to work here", "A")).not.toBe(questionKey("why do you want to work here", "B"));
+    expect(questionKey("cover letter", "Stripe")).toBe(questionKey("cover letter", " STRIPE "));
   });
 });

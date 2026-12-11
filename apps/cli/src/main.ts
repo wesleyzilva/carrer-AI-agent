@@ -23,7 +23,8 @@ import {
   type PersonaId,
   type SiteId,
 } from "@career/config";
-import { fillFormAction, loginAction, profileSyncAction, signupAction } from "@career/browser";
+import { fillFormAction, loginAction, profileSyncAction, readInventory, signupAction, teachCandidates } from "@career/browser";
+import { createInterface } from "node:readline/promises";
 import { printGuard, printJob, printTable } from "./format.js";
 
 // Carrega .env da raiz sem dependência externa.
@@ -233,7 +234,7 @@ program
     const lang = j.language === "pt" ? "pt" : "en";
     const engine = new AnswerEngine(r, { allowLlm: o.llm !== false });
     const ctx: JobContext = { jobId: j.id, title: j.title, company: j.companyName, description: j.description ?? undefined, language: lang, persona: j.persona as PersonaId };
-    const report = await fillFormAction(r, { id: j.id, url: j.url }, {
+    const report = await fillFormAction(r, { id: j.id, url: j.url, company: j.companyName, title: j.title, language: lang }, {
       resolve: (q) => engine.resolve(q, ctx),
       check: (answers) => checkAnswers(answers, policy(), { engagement: guard.engagement }).map((v) => ({ field: v.field, detail: v.detail })),
       cvPath: process.env[lang === "pt" ? "CV_PDF_PT" : "CV_PDF_EN"],
@@ -258,7 +259,52 @@ program
     console.log(`\n${report.outcome}: ${report.fill?.filled ?? 0} preenchidos, ${report.plan?.pending.length ?? 0} obrigatórios pendentes, ${report.plan?.toReview.length ?? 0} para revisar, ${report.fill?.failed.length ?? 0} falhas.`);
     for (const failure of report.fill?.failed ?? []) console.log(`  falha: ${failure}`);
     if (report.screenshot) console.log(`screenshot: ${report.screenshot}`);
+    if (report.inventory) console.log(`campos identificados: ${report.inventory}`);
+    if ((report.plan?.pending.length ?? 0) + (report.plan?.toReview.length ?? 0) > 0) {
+      console.log(`Responda o que faltou uma vez, e a resposta é reaproveitada: pnpm career teach ${report.runId}  (depois: pnpm career fill ${j.id})`);
+    }
     console.log("Nada foi enviado. Enviar fica com você.");
+  });
+
+program
+  .command("teach <run>")
+  .description("Responde, uma vez, os campos que o preenchimento não resolveu (ou que a IA escreveu); a resposta vai para o banco e é reutilizada")
+  .option("--all", "inclui também os campos opcionais sem resposta")
+  .action(async (run: string, o: { all?: boolean }) => {
+    const inv = readInventory(Number(run));
+    if (!inv) { console.error(`sem inventário da run ${run} (rode pnpm career fill <id> antes)`); process.exitCode = 1; return; }
+    const todo = teachCandidates(inv, { all: o.all });
+    if (todo.length === 0) { console.log("nada a responder nesta run."); return; }
+    const engine = new AnswerEngine(repos());
+    const rl = createInterface({ input: process.stdin, output: process.stdout });
+    const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+    let saved = 0;
+    console.log(`${inv.company} · ${inv.title} (${inv.language}) · ${todo.length} campo(s). Enter pula; em campo com texto da IA, Enter aprova o texto.\n`);
+    try {
+      for (const [i, f] of todo.entries()) {
+        console.log(`[${i + 1}/${todo.length}] ${f.label}${f.required ? " *" : ""}  (${f.kind})`);
+        if (f.options?.length) f.options.forEach((opt, n) => console.log(`   ${n + 1}) ${opt}`));
+        if (f.answer) console.log(`   texto atual (${f.resolver}): ${f.answer}`);
+        else if (f.reason) console.log(`   motivo: ${f.reason}`);
+        const raw = (await rl.question("> ")).trim();
+        let answer = raw || f.answer || "";
+        if (!answer) continue;
+        if (raw && f.options?.length) {
+          const byNumber = /^\d+$/.test(raw) ? f.options[Number(raw) - 1] : undefined;
+          const byText = f.options.find((opt) => norm(opt) === norm(raw));
+          answer = byNumber ?? byText ?? "";
+          if (!answer) { console.log("   opção inválida, pulei.\n"); continue; }
+        }
+        const violations = checkAnswers({ [f.label]: answer }, policy(), {});
+        if (violations.length) { console.log(`   não gravei: ${violations.map((v) => v.detail).join("; ")}\n`); continue; }
+        engine.approveHuman(f.label, answer, inv.language, inv.company);
+        saved += 1;
+        console.log("   gravado.\n");
+      }
+    } finally {
+      rl.close();
+    }
+    console.log(`${saved} resposta(s) gravada(s) no banco. Rode de novo: pnpm career fill ${inv.jobId}`);
   });
 
 // ---------- Navegador: login / signup / profile-sync ----------

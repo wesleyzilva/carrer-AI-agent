@@ -9,5 +9,6 @@ data/*.db-shm
 data/lancedb/
 data/browser-profile/
 data/screenshots/
+data/forms/
 .DS_Store
 data/logs/

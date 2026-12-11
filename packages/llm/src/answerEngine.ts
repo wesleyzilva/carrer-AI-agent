@@ -35,6 +35,18 @@ export interface ResolvedAnswer {
 }
 
 /**
+ * Pergunta que só faz sentido para uma empresa/vaga ("por que aqui?", carta de apresentação).
+ * A resposta aprovada de uma empresa nunca é reaproveitada em outra: o banco guarda por empresa.
+ */
+export const JOB_SPECIFIC_QUESTION =
+  /(why .*(work|join|interested|want|apply|choose|us\b|here|company|role|position)|what (attracts|excites|interests|motivates) you|about (us|the company|this role|this position)|why this (role|company|position)|por que .*(empresa|vaga|trabalhar|candidat|aqui)|o que (te )?(atrai|motiva)|motiva[cç][aã]o|cover letter|carta de apresenta)/;
+
+/** Hash da pergunta no banco: geral, ou por empresa quando a pergunta é específica da vaga. */
+export function questionKey(qNorm: string, company: string): string {
+  return JOB_SPECIFIC_QUESTION.test(qNorm) ? inputHash("q", qNorm, normalizeText(company)) : inputHash("q", qNorm);
+}
+
+/**
  * Motor de respostas rules-first (AUTO_APPLY.md):
  * 1. perfil → 2. banco de respostas → 3. opções → 4. Ollama → 5. humano.
  */
@@ -44,7 +56,7 @@ export class AnswerEngine {
   async resolve(q: FieldQuestion, ctx: JobContext): Promise<ResolvedAnswer> {
     const lang = ctx.language ?? detectLanguage(q.label, ctx.description) ?? "en";
     const qNorm = normalizeText(q.label);
-    const qHash = inputHash("q", qNorm);
+    const qHash = questionKey(qNorm, ctx.company);
 
     // 1. Perfil
     for (const rule of PROFILE_ANSWERS) {
@@ -93,9 +105,9 @@ export class AnswerEngine {
   }
 
   /** Grava resposta humana aprovada no banco para reutilização. */
-  approveHuman(question: string, answer: string, language: Language) {
+  approveHuman(question: string, answer: string, language: Language, company = "") {
     const qNorm = normalizeText(question);
-    return this.repos.saveAnswer({ questionNorm: qNorm, questionHash: inputHash("q", qNorm), answer, language, source: "human", status: "approved" });
+    return this.repos.saveAnswer({ questionNorm: qNorm, questionHash: questionKey(qNorm, company), answer, language, source: "human", status: "approved" });
   }
 
   private fitToOptions(answer: string, options: string[] | undefined): string | null {

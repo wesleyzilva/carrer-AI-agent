@@ -6,6 +6,7 @@ import { Recorder } from "../recorder.js";
 import { openSession } from "../session.js";
 import { extractFields } from "./extract.js";
 import { fillPlan, type FillOutcome } from "./fill.js";
+import { toInventory, writeInventory } from "./inventory.js";
 import { planFill, type PlanOptions } from "./plan.js";
 import { atsFormSiteFromUrl, formUrl } from "./site.js";
 import type { FillPlan, ResolveField } from "./types.js";
@@ -13,6 +14,9 @@ import type { FillPlan, ResolveField } from "./types.js";
 export interface FillJob {
   id: number;
   url: string;
+  company: string;
+  title: string;
+  language: "pt" | "en";
 }
 
 export interface FillOptions {
@@ -34,6 +38,8 @@ export interface FillReport {
   plan?: FillPlan | undefined;
   fill?: FillOutcome | undefined;
   screenshot?: string | undefined;
+  /** Inventário dos campos (data/forms/run<N>.json), para `pnpm career teach <run>`. */
+  inventory?: string | undefined;
   url: string;
 }
 
@@ -78,6 +84,8 @@ export async function fillFormAction(repos: Repos, job: FillJob, opts: FillOptio
 
     const plan = await planFill(fields, opts.resolve, { check: opts.check });
     rec.mark("form:plan", `${plan.status}: ${plan.pending.length} pendentes, ${plan.toReview.length} para revisar`);
+    // Guarda os campos identificados antes de preencher: se algo falhar, você ainda pode respondê-los.
+    const inventory = writeInventory(toInventory({ runId: rec.runId, jobId: job.id, company: job.company, title: job.title, url: job.url, site, language: job.language }, plan));
 
     const fill = await fillPlan(page, plan, { cvPath: opts.cvPath });
     for (const failure of fill.failed) rec.skip("form:fill", failure);
@@ -86,7 +94,7 @@ export async function fillFormAction(repos: Repos, job: FillJob, opts: FillOptio
 
     const outcome = plan.status === "READY" && fill.failed.length === 0 ? "READY" : "REVIEW";
     rec.finish(outcome === "READY" ? "OK" : "WAITING_HUMAN", { summary: { fields: fields.length, filled: fill.filled, pending: plan.pending.length, toReview: plan.toReview.length, failed: fill.failed.length, mode } });
-    return { ...base, outcome, plan, fill, screenshot };
+    return { ...base, outcome, plan, fill, screenshot, inventory };
   } catch (error) {
     await rec.error(page, "fill", error);
     rec.finish("FAILED", { error: error instanceof Error ? error.message : String(error) });
