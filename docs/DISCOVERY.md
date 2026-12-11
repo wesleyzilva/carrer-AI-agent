@@ -9,9 +9,12 @@ Código em `packages/discovery`, fontes e boards em `packages/config/src/discove
 | Himalayas | busca por palavra-chave (`DISCOVERY_QUERIES`) | 30 requisições | candidatura pelo link do Himalayas; crédito à fonte |
 | Remotive | uma chamada traz todas as vagas | 4 requisições | link para a vaga no Remotive; crédito; vagas com 24 h de atraso |
 | Remote OK | uma chamada traz todas as vagas | 2 requisições | link para a vaga no Remote OK; crédito |
-| Carreiras (Greenhouse, Lever, Ashby) | uma chamada por board (`ATS_BOARDS`) | 100 por ATS | candidatura no site da empresa |
+| Carreiras (Greenhouse, Lever, Ashby, SmartRecruiters, Workable) | uma chamada por board (`ATS_BOARDS`) | 100 por ATS | candidatura no site da empresa |
+| Carreiras (BambooHR, Workday) | uma chamada por board; só com `--source bamboohr,workday` | 50 por ATS | sem API documentada: confira os termos antes. Workday lista só as 20 vagas mais novas por board (use `workday.searchText`) |
 
 O teto conta todas as execuções do dia, inclusive `--dry-run`: cada busca grava um evento `discovery.fetch` com o número de requisições.
+
+Formatos de SmartRecruiters, Workable, BambooHR e Workday foram montados da documentação e **não foram conferidos ao vivo**: rode `pnpm career boards` e corrija o adaptador se a resposta vier diferente.
 
 Ficaram de fora por enquanto: We Work Remotely (os termos da API proíbem guardar os dados), LinkedIn, Indeed e Wellfound (sem API para candidato: entram pelos alertas por e-mail, próxima etapa).
 
@@ -30,6 +33,8 @@ Salário e tipo de contratação ficam no topo da descrição salva (`Salary: US
 ```bash
 pnpm career discover                       # todas as fontes
 pnpm career discover --source himalayas,ats --dry-run
+pnpm career sources                        # registro de fontes: api, manual, rede de talento, fora
+pnpm career sources --status network       # só as redes de talento
 pnpm career boards                         # confere os boards de carreira
 pnpm career digest                         # resumo das vagas do dia (nota, guardrails, salário, fonte)
 pnpm career digest --days 7 --limit 40
@@ -48,3 +53,14 @@ O computador precisa estar ligado no horário. O job não envia nada: a candidat
 ## Acrescentar empresas
 
 Adicione o board em `ATS_BOARDS` (`config/discovery.ts`) e confira com `pnpm career boards`. O nome do board é o final do endereço de carreiras: `boards.greenhouse.io/<board>`, `jobs.lever.co/<board>` ou `jobs.ashbyhq.com/<board>`.
+
+## Registro de fontes e redes de talento
+
+`packages/config/src/registry.ts` (`SOURCE_REGISTRY`) diz como cada fonte é tratada:
+
+- `api`: entra no `discover`. `api_unofficial`: só por nome.
+- `manual`: sem API pública (iCIMS, Jobvite, Braintrust e a maioria das páginas de carreira LATAM). Não é varrida; entra por alerta por e-mail ou à mão.
+- `network` (Turing, Toptal, Arc, Andela, BairesDev, Revelo e outras): redes de talento com triagem própria. Cadastro único, depois só acompanhar o status. Mesmo ritmo do LinkedIn (`NETWORK_LIMITS`): uma por vez, até 5 por dia, pausa aleatória de 4 a 8 min. Criar conta e aceitar termos continuam com você.
+- `excluded`: We Work Remotely (termos proíbem guardar os dados) e Apply Job AI (é software, não fonte de vagas).
+
+Empresas nesses ATS: descubra o token no endereço de carreiras, acrescente em `ATS_BOARDS` (Workday precisa de `workday: { dc, site }`) e confira com `pnpm career boards`.

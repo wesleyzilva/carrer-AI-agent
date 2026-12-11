@@ -1,6 +1,7 @@
 import { DISCOVERY_SOURCES, DISCOVERY_USER_AGENT, type AtsBoard, type DiscoverySourceId } from "@career/config";
 import { matchRole } from "@career/core";
-import { atsUrl, normalizeAshby, normalizeGreenhouse, normalizeLever } from "./sources/ats.js";
+import { atsBody, atsUrl, normalizeAshby, normalizeGreenhouse, normalizeLever } from "./sources/ats.js";
+import { normalizeBambooHr, normalizeSmartRecruiters, normalizeWorkable, normalizeWorkday } from "./sources/ats-extra.js";
 import { himalayasUrls, normalizeHimalayas } from "./sources/himalayas.js";
 import { REMOTEOK_URL, normalizeRemoteOk } from "./sources/remoteok.js";
 import { REMOTIVE_URL, normalizeRemotive } from "./sources/remotive.js";
@@ -24,7 +25,7 @@ export function planRequests(sources: readonly DiscoverySourceId[], queries: rea
     if (source === "himalayas") plan.push(...himalayasUrls(queries).map((url) => ({ source, url })));
     else if (source === "remotive") plan.push({ source, url: REMOTIVE_URL });
     else if (source === "remoteok") plan.push({ source, url: REMOTEOK_URL });
-    else plan.push(...boards.filter((board) => board.ats === source).map((board) => ({ source, url: atsUrl(board), board })));
+    else plan.push(...boards.filter((board) => board.ats === source).map((board) => ({ source, url: atsUrl(board), body: atsBody(board), board })));
   }
   return plan;
 }
@@ -43,6 +44,14 @@ function normalize(request: PlannedRequest, json: unknown): DiscoveredJob[] {
       return request.board ? normalizeLever(json, request.board) : [];
     case "ashby":
       return request.board ? normalizeAshby(json, request.board) : [];
+    case "smartrecruiters":
+      return request.board ? normalizeSmartRecruiters(json, request.board) : [];
+    case "workable":
+      return request.board ? normalizeWorkable(json, request.board) : [];
+    case "bamboohr":
+      return request.board ? normalizeBambooHr(json, request.board) : [];
+    case "workday":
+      return request.board ? normalizeWorkday(json, request.board) : [];
   }
 }
 
@@ -72,7 +81,7 @@ export async function discover(opts: DiscoverOptions): Promise<SourceResult[]> {
     used[request.source] = (used[request.source] ?? 0) + 1;
     result.requests += 1;
     try {
-      const jobs = normalize(request, await opts.fetchJson(request.url));
+      const jobs = normalize(request, await opts.fetchJson(request.url, request.body === undefined ? undefined : { body: request.body }));
       result.fetched += jobs.length;
       for (const job of jobs) {
         if (!isTargetRole(job.title) || seen.has(job.url)) continue;
@@ -99,7 +108,8 @@ export async function checkBoards(boards: readonly AtsBoard[], fetchJson: FetchJ
   const checks: BoardCheck[] = [];
   for (const [index, board] of boards.entries()) {
     try {
-      const jobs = normalize({ source: board.ats, url: atsUrl(board), board }, await fetchJson(atsUrl(board)));
+      const body = atsBody(board);
+      const jobs = normalize({ source: board.ats, url: atsUrl(board), board }, await fetchJson(atsUrl(board), body === undefined ? undefined : { body }));
       checks.push({ board, total: jobs.length, target: jobs.filter((job) => isTargetRole(job.title)).length, error: null });
     } catch (error) {
       checks.push({ board, total: 0, target: 0, error: error instanceof Error ? error.message : String(error) });
@@ -109,11 +119,17 @@ export async function checkBoards(boards: readonly AtsBoard[], fetchJson: FetchJ
   return checks;
 }
 
-/** GET de JSON com User-Agent identificado e tempo limite. */
+/** GET (ou POST, se houver corpo) de JSON com User-Agent identificado e tempo limite. */
 export function makeFetchJson(opts: { userAgent?: string; timeoutMs?: number } = {}): FetchJson {
-  return async (url: string) => {
+  return async (url: string, init?: { body?: string }) => {
     const response = await fetch(url, {
-      headers: { "User-Agent": opts.userAgent ?? DISCOVERY_USER_AGENT, Accept: "application/json" },
+      method: init?.body === undefined ? "GET" : "POST",
+      headers: {
+        "User-Agent": opts.userAgent ?? DISCOVERY_USER_AGENT,
+        Accept: "application/json",
+        ...(init?.body === undefined ? {} : { "Content-Type": "application/json" }),
+      },
+      ...(init?.body === undefined ? {} : { body: init.body }),
       signal: AbortSignal.timeout(opts.timeoutMs ?? 30_000),
     });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
