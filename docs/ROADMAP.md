@@ -41,6 +41,16 @@ Cada fase só começa após consulta ao Context7 das libs envolvidas.
 - ⬜ LanceDB: similaridade aproximada no banco de respostas (`nomic-embed-text`).
 - ⬜ CV adaptado por persona, sempre no formato Harvard Resume do portfolio, e simulação de entrevista.
 
+## Fase 4.5: Relacionamento com recrutadores ✅
+Especificação em `docs/OUTREACH.md`.
+- ✅ `@career/outreach`: mensagem em blocos EN/PT versionados, "não repetir o que já foi dito", cadência, limite de caracteres, conferência com o guard do perfil.
+- ✅ Ledger no SQLite (`recruiters`, `recruiter_touches`) e `pnpm career recruiter ...`.
+- ✅ Importação do export oficial do LinkedIn (`messages.csv`, `Connections.csv`); sem navegador e sem ler a caixa de entrada.
+- ✅ Link do portfolio com UTM por recrutador (id opaco) para o GA4.
+- ⬜ Confirmar os números de liderança (30+ pessoas e 4 squads × 35+ e 5) e liberar o bloco `lideranca`.
+- ⬜ Gancho sobre a vaga/empresa escrito pelo Ollama, com `guardGeneratedText` (hoje o `--hook` é texto seu).
+- ⬜ Alertas de recrutadores por e-mail (Gmail) alimentando o ledger.
+
 ## Fase 5: Dashboard
 - Next.js 15: KPIs, funil, vagas, empresas, tendências, entrevistas.
 

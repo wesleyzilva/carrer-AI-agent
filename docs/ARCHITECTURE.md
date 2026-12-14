@@ -14,6 +14,7 @@ career-ai-agent/
 │  ├─ db/               # ✅ Drizzle + SQLite (schema, repositórios, dedupe, cache de IA, eventos)
 │  ├─ llm/              # ✅ Ollama, motor de respostas, cover letter, guard anti-alucinação
 │  ├─ logger/           # ✅ JSON estruturado
+│  ├─ outreach/         # ✅ recrutadores: blocos de mensagem, dedupe, cadência, import do export do LinkedIn
 │  ├─ vector/           # ⬜ LanceDB: embeddings de respostas, CV
 │  ├─ browser/          # ✅ Playwright: sessão persistente, comportamento humano, adaptadores login/signup/profile-sync, timeline
 │  └─ mcp/              # ⬜ servidor MCP expondo ferramentas do agente

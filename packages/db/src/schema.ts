@@ -185,6 +185,60 @@ export const runEvents = sqliteTable(
   (t) => [index("run_events_run_idx").on(t.runId)],
 );
 
+/**
+ * Recrutadores com quem há relacionamento no LinkedIn. `slug` é um id opaco (r-xxxxxx) usado no
+ * utm_content do link do portfolio: o GA4 mostra qual conversa gerou visita, sem expor o nome.
+ */
+export const recruiters = sqliteTable(
+  "recruiters",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    slug: text("slug").notNull(),
+    name: text("name").notNull(),
+    company: text("company"),
+    linkedinUrl: text("linkedin_url").notNull(), // normalizada: linkedin.com/in/<slug>
+    language: text("language").notNull().default("en"), // en | pt
+    status: text("status").notNull().default("connected"),
+    source: text("source").notNull().default("manual"), // manual | import
+    connectedOn: text("connected_on"),
+    notes: text("notes"),
+    createdAt: text("created_at").notNull().$defaultFn(now),
+    updatedAt: text("updated_at").notNull().$defaultFn(now),
+  },
+  (t) => [
+    uniqueIndex("recruiters_slug_idx").on(t.slug),
+    uniqueIndex("recruiters_url_idx").on(t.linkedinUrl),
+    index("recruiters_status_idx").on(t.status),
+  ],
+);
+
+/**
+ * Ledger de toques: o que foi enviado (out) e quando houve resposta (in). Em `out`, `blocksJson`
+ * guarda os blocos e versões enviados, base do "não repetir". Resposta recebida guarda só a data,
+ * nunca o texto. `state = draft` é o rascunho gerado por `recruiter next`, ainda não enviado.
+ */
+export const recruiterTouches = sqliteTable(
+  "recruiter_touches",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    recruiterId: integer("recruiter_id").notNull().references(() => recruiters.id),
+    direction: text("direction").notNull(), // out | in
+    kind: text("kind").notNull(), // invite_note | first_message | followup | reply
+    state: text("state").notNull().default("sent"), // draft | sent
+    sentAt: text("sent_at"),
+    blocksJson: text("blocks_json").notNull().default("[]"),
+    body: text("body"),
+    utmContent: text("utm_content"),
+    contentHash: text("content_hash"), // dedupe da importação do export do LinkedIn
+    imported: integer("imported", { mode: "boolean" }).notNull().default(false),
+    createdAt: text("created_at").notNull().$defaultFn(now),
+  },
+  (t) => [
+    index("recruiter_touches_recruiter_idx").on(t.recruiterId),
+    uniqueIndex("recruiter_touches_hash_idx").on(t.contentHash),
+  ],
+);
+
 export type Run = typeof runs.$inferSelect;
 export type RunEvent = typeof runEvents.$inferSelect;
 export type Job = typeof jobs.$inferSelect;
@@ -193,3 +247,5 @@ export type Company = typeof companies.$inferSelect;
 export type Application = typeof applications.$inferSelect;
 export type Answer = typeof answers.$inferSelect;
 export type GeneratedDoc = typeof generatedDocs.$inferSelect;
+export type Recruiter = typeof recruiters.$inferSelect;
+export type RecruiterTouch = typeof recruiterTouches.$inferSelect;

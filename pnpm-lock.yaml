@@ -50,6 +50,9 @@ importers:
       '@career/logger':
         specifier: workspace:*
         version: link:../../packages/logger
+      '@career/outreach':
+        specifier: workspace:*
+        version: link:../../packages/outreach
       commander:
         specifier: ^14.0.0
         version: 14.0.3
@@ -127,6 +130,18 @@ importers:
         version: 0.6.4
 
   packages/logger: {}
+
+  packages/outreach:
+    dependencies:
+      '@career/config':
+        specifier: workspace:*
+        version: link:../config
+      '@career/core':
+        specifier: workspace:*
+        version: link:../core
+      '@career/llm':
+        specifier: workspace:*
+        version: link:../llm
 
 packages:
 

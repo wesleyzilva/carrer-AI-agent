@@ -12,3 +12,6 @@ data/screenshots/
 data/forms/
 .DS_Store
 data/logs/
+
+# Export oficial do LinkedIn (dados pessoais de terceiros): nunca versionar
+data/linkedin-export/

@@ -157,6 +157,41 @@ CREATE TABLE IF NOT EXISTS run_events (
   url TEXT
 );
 CREATE INDEX IF NOT EXISTS run_events_run_idx ON run_events(run_id);
+
+CREATE TABLE IF NOT EXISTS recruiters (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  slug TEXT NOT NULL,
+  name TEXT NOT NULL,
+  company TEXT,
+  linkedin_url TEXT NOT NULL,
+  language TEXT NOT NULL DEFAULT 'en',
+  status TEXT NOT NULL DEFAULT 'connected',
+  source TEXT NOT NULL DEFAULT 'manual',
+  connected_on TEXT,
+  notes TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS recruiters_slug_idx ON recruiters(slug);
+CREATE UNIQUE INDEX IF NOT EXISTS recruiters_url_idx ON recruiters(linkedin_url);
+CREATE INDEX IF NOT EXISTS recruiters_status_idx ON recruiters(status);
+
+CREATE TABLE IF NOT EXISTS recruiter_touches (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  recruiter_id INTEGER NOT NULL REFERENCES recruiters(id),
+  direction TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  state TEXT NOT NULL DEFAULT 'sent',
+  sent_at TEXT,
+  blocks_json TEXT NOT NULL DEFAULT '[]',
+  body TEXT,
+  utm_content TEXT,
+  content_hash TEXT,
+  imported INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS recruiter_touches_recruiter_idx ON recruiter_touches(recruiter_id);
+CREATE UNIQUE INDEX IF NOT EXISTS recruiter_touches_hash_idx ON recruiter_touches(content_hash);
 `;
 
 export function ensureSchema(sqlite: Database.Database) {

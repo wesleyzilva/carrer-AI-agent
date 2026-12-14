@@ -18,6 +18,7 @@
     "@career/discovery": "workspace:*",
     "@career/llm": "workspace:*",
     "@career/logger": "workspace:*",
+    "@career/outreach": "workspace:*",
     "commander": "^14.0.0"
   }
 }
