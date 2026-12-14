@@ -21,6 +21,7 @@ Convenções de código: funções puras no core; pesos só em `config/scoring.t
 
 - **P0**: empresas internacionais, remoto, USD, times globais, cargos de liderança.
 - **P1**: empresas brasileiras (Coordenador, Gerente, Program/Agile/Tech Leadership) e cargos-alvo de liderança em tecnologia, TPM, TPO, Agile e Data.
+- **Canal inicial (decisão de 14/12/2026)**: consultorias e redes de talento que subcontratam (staff augmentation, nearshore), em paralelo às vagas diretas. Calendário e ajustes propostos em `docs/SEARCH_CYCLE.md`.
 
 ## Clusters de cargos
 

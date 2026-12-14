@@ -12,6 +12,7 @@ Fonte de verdade: `../CLAUDE.md`. Este índice organiza os documentos e aponta o
 | `ROADMAP.md` | Fases 0 a 7 | Roadmap (gantt) |
 | `AUTO_APPLY.md` | Modos DRY_RUN/ASSISTED/AUTO, resolução de campos, adaptadores | Fluxo de candidatura |
 | `BROWSER.md` | Login, cadastro, sincronização de perfil, timeline de bloqueios, validação de seletores | n/a |
+| `SEARCH_CYCLE.md` | Canal inicial (consultorias que subcontratam), calendário anual da busca, anos fiscais verificados | n/a |
 
 ## Ordem de leitura
 
