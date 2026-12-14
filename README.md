@@ -69,6 +69,15 @@ pnpm career rates --base 120000 --package 200000 --usd-brl 5.5
 # Métricas
 pnpm career stats
 
+# Relacionamento com recrutadores no LinkedIn (ver docs/OUTREACH.md). Prepara e registra; o envio é seu.
+pnpm career recruiter add --url linkedin.com/in/fulano --name "Fulano de Tal" --company Acme
+pnpm career recruiter next 1                   # próximo toque, sem repetir o que já foi dito
+pnpm career recruiter next 1 --hook "Vi a vaga de Staff TPM no time de payments."
+pnpm career recruiter sent 1                   # depois de enviar no LinkedIn
+pnpm career recruiter reply 1                  # o recrutador respondeu
+pnpm career recruiter show 1                   # histórico, blocos enviados e o que ainda dá para dizer
+pnpm career recruiter import data/linkedin-export   # histórico do export oficial do LinkedIn
+
 # Navegador (ver docs/BROWSER.md): login, cadastro, correção de perfil, timeline de bloqueios
 pnpm browsers:install
 pnpm career login gupy

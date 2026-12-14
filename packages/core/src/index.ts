@@ -1,5 +1,6 @@
 export * from "./types.js";
 export * from "./normalize.js";
+export * from "./outreachTypes.js";
 export * from "./hash.js";
 export * from "./language.js";
 export * from "./seniority.js";

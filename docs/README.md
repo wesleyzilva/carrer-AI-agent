@@ -11,6 +11,7 @@ Fonte de verdade: `../CLAUDE.md`. Este índice organiza os documentos e aponta o
 | `ARCHITECTURE.md` | Monorepo, pipeline, modelo de dados, score, camada de IA | Pipeline, Modelo de dados |
 | `ROADMAP.md` | Fases 0 a 7 | Roadmap (gantt) |
 | `AUTO_APPLY.md` | Modos DRY_RUN/ASSISTED/AUTO, resolução de campos, adaptadores | Fluxo de candidatura |
+| `OUTREACH.md` | Recrutadores no LinkedIn: blocos de mensagem, o que já foi enviado, cadência, UTM, import do export | n/a |
 | `BROWSER.md` | Login, cadastro, sincronização de perfil, timeline de bloqueios, validação de seletores | n/a |
 
 ## Ordem de leitura

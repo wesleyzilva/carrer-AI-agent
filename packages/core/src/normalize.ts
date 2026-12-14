@@ -45,6 +45,25 @@ export function normalizeUrl(input: string): string {
   }
 }
 
+/**
+ * Perfil do LinkedIn canônico: `linkedin.com/in/<slug>` em minúsculas, sem query, fragmento,
+ * barra final nem subdomínio de idioma. Devolve null se não for URL de perfil.
+ */
+export function normalizeProfileUrl(input: string | undefined | null): string | null {
+  if (!input) return null;
+  const raw = input.trim();
+  if (!raw) return null;
+  const m = /(?:^|\/\/)(?:[a-z]{2,3}\.|www\.)?linkedin\.com\/in\/([^/?#\s]+)/i.exec(raw);
+  if (!m?.[1]) return null;
+  let slug = m[1];
+  try {
+    slug = decodeURIComponent(slug);
+  } catch {
+    /* mantém o slug como veio */
+  }
+  return `linkedin.com/in/${slug.toLowerCase()}`;
+}
+
 /** Nome de empresa canônico: remove sufixos societários e pontuação. */
 export function normalizeCompany(input: string): string {
   return normalizeText(input)

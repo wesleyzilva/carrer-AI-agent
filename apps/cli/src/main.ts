@@ -3,7 +3,7 @@ import { Command } from "commander";
 import { readFileSync } from "node:fs";
 import { canSubmit, checkAnswers, checkJob, compensationRates, enrichJob, publicDecision, type RawJob } from "@career/core";
 import { atsBody, atsUrl, checkBoards, discover, makeFetchJson } from "@career/discovery";
-import { makeRepos, openDb, type Job, type JobStatus } from "@career/db";
+import { makeOutreachRepos, makeRepos, openDb, type Job, type JobStatus } from "@career/db";
 import { AnswerEngine, checkOllama, generateCoverLetter, type JobContext } from "@career/llm";
 import { log } from "@career/logger";
 import {
@@ -26,6 +26,7 @@ import {
 import { fillFormAction, loginAction, profileSyncAction, readInventory, signupAction, teachCandidates } from "@career/browser";
 import { createInterface } from "node:readline/promises";
 import { printGuard, printJob, printTable } from "./format.js";
+import { registerRecruiterCommands } from "./recruiter.js";
 
 // Carrega .env da raiz sem dependência externa.
 import { existsSync } from "node:fs";
@@ -563,6 +564,8 @@ program
   .action(() => {
     console.log(JSON.stringify(repos().stats(), null, 2));
   });
+
+registerRecruiterCommands(program, { outreach: () => makeOutreachRepos(openDb()), policy });
 
 program.parseAsync(process.argv).catch((err) => {
   log.error({ action: "cli.fatal", error: err instanceof Error ? err.message : String(err) });

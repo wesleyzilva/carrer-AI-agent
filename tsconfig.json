@@ -23,6 +23,9 @@
       "path": "packages/discovery"
     },
     {
+      "path": "packages/outreach"
+    },
+    {
       "path": "apps/cli"
     }
   ]
